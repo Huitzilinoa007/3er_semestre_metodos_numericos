@@ -10,7 +10,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Pruebas de la lógica (no necesitan Streamlit): `python -m unittest discover -s tests -v` (37 pruebas)
+Pruebas de la lógica (no necesitan Streamlit): `python -m unittest discover -s tests -v` (45 pruebas)
 
 ## Qué hay hoy
 
@@ -19,6 +19,11 @@ Pruebas de la lógica (no necesitan Streamlit): `python -m unittest discover -s 
 - **Interpolación:** Neville y Hermite.
 - **Derivadas Numéricas:** Derivación por 2 puntos y por 5 puntos (centrada y de extremo).
 - **Integración Numérica:** Trapecio, Simpson 3/8, Cuadratura adaptativa, Integración doble por trapecio y por Simpson 3/8.
+- **EDO (3er parcial):** Euler, Taylor de orden n, Runge-Kutta 2 (Heun, punto medio, Ralston), 3 (Kutta, Heun) y 4,
+  Runge-Kutta-Fehlberg (RKF45), Adams-Bashforth de 2, 3 y 4 pasos, Adams-Moulton de 2 y 3 pasos y la reducción de una
+  EDO de orden n a un sistema de primer orden.
+- **Aproximación (3er parcial):** mínimos cuadrados lineal y polinomial (discretos), exponencial y potencial por
+  linealización, polinomial continua y combinación lineal de funciones (ZᵀZ·A = ZᵀY).
 - **En desarrollo (Persona B, solo aparecen en el menú):** Lagrange, Diferencias divididas, Splines cúbicos,
   Derivación por 3 puntos, Extrapolación de Richardson, Simpson 1/3, Romberg, Cuadratura gaussiana e
   Integración doble por Simpson 1/3.
@@ -42,6 +47,30 @@ Los métodos que no son de raíces no iteran hasta una tolerancia: su tabla tien
 función de x), `funcion_xy` (f(x, y)), `numero` y `entero`, campos `opcional`, selectores (`Opcion`) y qué controles
 comunes mostrar (`controles=("tol", "nmax")` o ninguno). Para los métodos de la Persona B conviene copiar el
 `MetodoSpec` del método más parecido (por ejemplo Simpson 3/8 para Simpson 1/3, o Neville para Lagrange).
+
+### Métodos del 3er parcial (EDO y mínimos cuadrados)
+
+Siguen el mismo esquema que los "directos": una fila por paso, sus tarjetas en `ctx["kpis"]` y su propio archivo.
+
+| Pieza | Archivo |
+|---|---|
+| Lógica | `core/metodos/edo.py`, `core/metodos/minimos_cuadrados.py` |
+| Ejecutores | `core/ejecutores_parcial3.py` |
+| Procedimiento paso a paso | `core/procedimiento_parcial3.py` |
+| Plan de la tabla animada | final de `core/tabla_pasos.py` |
+| Gráficas | `ui/plots/parcial3.py` |
+| Campos y textos | `METODOS_PARCIAL3` en `registry.py` |
+
+- **EDO:** se escribe y' = f(t, y) con las variables `t` y `y`, los extremos a y b, y(a) = α y el paso h
+  ((b − a)/h debe ser entero). La solución exacta y(t) es opcional: si se da, la tabla agrega y(tᵢ) y el error real.
+  Se usa la notación de Burden (wᵢ ≈ y(tᵢ) y en Runge-Kutta cada k ya trae el h). Taylor calcula solo las derivadas
+  totales de f; los Adams arrancan con RK4; Adams-Moulton predice con Adams-Bashforth del mismo orden (AB4 con AM3) y
+  corrige una vez o hasta la tolerancia. RKF45 usa la tolerancia, h máximo y h mínimo y muestra los pasos rechazados.
+- **Orden n → sistema:** se escribe la EDO despejada usando `y'`, `y''`… (o `y1`, `y2`…), el orden y las condiciones
+  iniciales; se resuelve el sistema con RK4 o Euler y la tabla muestra u₁ = y, u₂ = y', …
+- **Mínimos cuadrados:** los yᵢ se pueden dar como lista o como función de x. El procedimiento muestra el sistema de
+  ecuaciones normales en forma de matriz y su solución. En la combinación lineal las funciones base se separan con comas.
+- Los resultados coinciden con los ejemplos de Burden (secciones 5.2 a 5.9 y 8.1 a 8.2); están en `TestParcial3`.
 
 ### Correcciones de la revisión del 24/11/2026
 

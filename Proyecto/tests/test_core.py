@@ -341,6 +341,110 @@ class TestPersonaA(unittest.TestCase):
         self.assertEqual(set(METODOS) - set(EJECUTORES), set())
 
 
+# Casos del 3er parcial: Burden, ejemplos de las secciones 5.2 a 5.9 (y' = y − t² + 1) y 8.1 a 8.2.
+_PVI = {"f": "y - t^2 + 1", "exacta": "(t + 1)^2 - 0.5exp(t)"}
+_NODOS = {"a": 0, "b": 2, "alfa": 0.5, "h": 0.2}
+_BURDEN_X = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10"
+_BURDEN_Y = "1.3, 3.5, 4.2, 5.0, 7.0, 8.8, 10.1, 12.5, 13.0, 15.6"
+CASOS_P3 = [
+    ("euler", _PVI, _NODOS),
+    ("taylor", _PVI, {**_NODOS, "orden": 4}),
+    ("rk2", {**_PVI, "variante": "Punto medio"}, _NODOS),
+    ("rk3", _PVI, _NODOS),
+    ("rk4", _PVI, _NODOS),
+    ("rkf45", _PVI, {"a": 0, "b": 2, "alfa": 0.5, "hmax": 0.25, "hmin": 0.01}),
+    ("ab2", _PVI, _NODOS),
+    ("ab3", _PVI, _NODOS),
+    ("ab4", _PVI, _NODOS),
+    ("am2", _PVI, _NODOS),
+    ("am3", {**_PVI, "correccion": "Una sola corrección (predictor-corrector)"}, _NODOS),
+    ("sistema_orden_n", {"f": "exp(2t)sin(t) - 2y + 2y'", "iniciales": "-0.4, -0.6",
+                         "exacta": "0.2exp(2t)(sin(t) - 2cos(t))"}, {"orden": 2, "a": 0, "b": 1, "h": 0.1}),
+    ("mc_lineal", {"xs": _BURDEN_X, "ys": _BURDEN_Y}, {}),
+    ("mc_polinomial", {"xs": "0, 0.25, 0.5, 0.75, 1", "ys": "1, 1.284, 1.6487, 2.117, 2.7183"}, {"grado": 2}),
+    ("mc_exponencial", {"xs": "1, 1.25, 1.5, 1.75, 2", "ys": "5.10, 5.79, 6.53, 7.45, 8.46"}, {}),
+    ("mc_continua", {"f": "sin(pi x)"}, {"a": 0, "b": 1, "grado": 2}),
+    ("mc_combinacion", {"phis": "1, x, x^2", "xs": "0, 0.25, 0.5, 0.75, 1", "ys": "1, 1.284, 1.6487, 2.117, 2.7183"}, {}),
+]
+
+
+class TestParcial3(unittest.TestCase):
+    def test_edo_contra_burden(self):
+        esperados = {"euler": 4.8657845, "taylor": 5.3055554, "rk2": 5.2903695, "rk4": 5.3053630, "rkf45": 5.3054896,
+                     "am3": 5.3053707, "sistema_orden_n": -0.35339886}
+        for metodo, t, n in CASOS_P3:
+            if metodo in esperados:
+                self.assertAlmostEqual(_ej(metodo, t, n, 1e-5).valor, esperados[metodo], places=6, msg=metodo)
+
+    def test_orden_de_los_metodos_edo(self):
+        # Al partir h a la mitad, el error en b se divide ≈ entre 2^orden.
+        for metodo, orden in (("euler", 1), ("rk2", 2), ("rk3", 3), ("rk4", 4), ("ab2", 2), ("ab3", 3), ("ab4", 4),
+                              ("am2", 3), ("am3", 4)):
+            e1, e2 = (_ej(metodo, _PVI, {**_NODOS, "h": h}, 1e-12, 50).df["error real"].iloc[-1] for h in (0.05, 0.025))
+            self.assertAlmostEqual(e1 / e2, 2 ** orden, delta=0.15 * 2 ** orden, msg=metodo)
+
+    def test_taylor_orden_1_es_euler_y_sistema_orden_1(self):
+        self.assertAlmostEqual(_ej("taylor", _PVI, {**_NODOS, "orden": 1}).valor, _ej("euler", _PVI, _NODOS).valor, places=12)
+        res = _ej("sistema_orden_n", {"f": "y - t^2 + 1", "iniciales": "0.5"}, {"orden": 1, "a": 0, "b": 2, "h": 0.2})
+        self.assertAlmostEqual(res.valor, 5.3053630, places=6)   # Orden 1 con RK4 = RK4 de siempre.
+
+    def test_minimos_cuadrados_contra_burden(self):
+        res = _ej(*CASOS_P3[12])
+        np.testing.assert_allclose(res.ctx["coefs"], [-0.36, 1.538182], atol=1e-5)
+        self.assertAlmostEqual(res.ctx["E"], 2.34473, places=4)
+        res = _ej(*CASOS_P3[13])
+        np.testing.assert_allclose(res.ctx["coefs"], [1.0051, 0.86468, 0.84316], atol=1e-3)   # Burden redondea las sumas.
+        np.testing.assert_allclose(res.ctx["coefs"], np.polyfit(res.ctx["xs"], res.ctx["ys"], 2)[::-1], atol=1e-10)
+        res = _ej(*CASOS_P3[14])
+        self.assertAlmostEqual(res.ctx["a"], 0.5057, places=3)
+        self.assertAlmostEqual(res.ctx["b"], 3.071, places=2)
+        res = _ej(*CASOS_P3[15])
+        np.testing.assert_allclose(res.ctx["coefs"], [-0.050465, 4.12251, -4.12251], atol=1e-5)
+        # ZᵀZ·A = ZᵀY con 1, x, x² debe dar lo mismo que el polinomial de grado 2.
+        np.testing.assert_allclose(_ej(*CASOS_P3[16]).ctx["A"], _ej(*CASOS_P3[13]).ctx["coefs"], atol=1e-10)
+        res = _ej("mc_exponencial", {"xs": "1, 2, 3", "ys": "x^1.5", "modelo": "Potencial y = b·x^a"}, {})
+        self.assertAlmostEqual(res.ctx["a"], 1.5, places=10)
+
+    def test_errores_con_mensaje_claro(self):
+        casos = [("euler", _PVI, {**_NODOS, "h": 0.3}, "no es entero"),
+                 ("euler", {"f": "x + y"}, _NODOS, "variables t y y"),
+                 ("ab4", _PVI, {**_NODOS, "h": 1}, "al menos"),
+                 ("sistema_orden_n", {"f": "-y", "iniciales": "1"}, {"orden": 2, "a": 0, "b": 1, "h": 0.1}, "condiciones"),
+                 ("mc_polinomial", {"xs": "1, 2", "ys": "1, 2"}, {"grado": 2}, "al menos"),
+                 ("mc_exponencial", {"xs": "1, 2", "ys": "1, -2"}, {}, "positivos"),
+                 ("mc_combinacion", {"phis": "x, 2x", "xs": "1, 2, 3", "ys": "1, 2, 3"}, {}, "singular"),
+                 ("rkf45", _PVI, {"a": 0, "b": 2, "alfa": 0.5, "hmax": 0.01, "hmin": 0.1}, "h mínimo")]
+        for metodo, t, n, fragmento in casos:
+            with self.assertRaises(ValueError, msg=(metodo, t)) as ctx:
+                _ej(metodo, t, n)
+            self.assertIn(fragmento, str(ctx.exception), (metodo, t))
+
+    def test_procedimiento_tabla_y_grafica(self):
+        from ui.plots import construir_figura, rango_auto
+        for metodo, t, n in CASOS_P3:
+            res = _ej(metodo, t, n, 1e-5)
+            for tipo, contenido in bloques(res, 6, [1, 2, 3]):
+                if tipo == "latex":
+                    self.assertTrue(all(_balanceado(p) for p in prefijos_latex(contenido)), (metodo, contenido))
+            plan = plan_llenado(res)
+            self.assertEqual(len(plan), res.df.size, metodo)
+            llenas = set()
+            for p in plan:
+                for fuente in p.fuentes:
+                    self.assertIn(fuente, llenas, f"{metodo}: {p.columna} usa {fuente} antes de llenarla")
+                llenas.add((p.fila, p.columna))
+            for k in range(1, res.n_filas + 1):
+                self.assertTrue(detalle_iteracion(res, k, 6), metodo)
+                construir_figura(res, k, rango_auto(res))
+            self.assertIn("$$", a_markdown(res))
+
+    def test_parser_edo(self):
+        self.assertEqual(parsear("y'' + 3y' - t y", variables=("t", "y", "y1", "y2")),
+                         parsear("y2 + 3y1 - t*y", variables=("t", "y", "y1", "y2")))
+        with self.assertRaises(ErrorExpresion):
+            parsear("x + y", variables=("t", "y"))
+
+
 def _balanceado(s):
     # Revisa que las llaves y los \left/\right de un fragmento de LaTeX estén cerrados.
     nivel = 0

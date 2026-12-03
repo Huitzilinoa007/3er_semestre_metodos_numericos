@@ -16,7 +16,8 @@ from sympy.parsing.sympy_parser import (
 
 # Aquí se define x una sola vez porque todo el programa trabaja con una única variable.
 X = sp.Symbol("x")
-Y = sp.Symbol("y")   # Segunda variable: solo se acepta en las integrales dobles, f(x, y).
+Y = sp.Symbol("y")   # Segunda variable: se acepta en las integrales dobles, f(x, y), y en las EDO, f(t, y).
+T = sp.Symbol("t")   # Variable independiente de las EDO: y' = f(t, y).
 MAX_LONGITUD = 200  # Un tope de longitud evita que alguien pegue un texto enorme que trabe la app.
 
 
@@ -56,7 +57,9 @@ def _normalizar(texto: str) -> str:
     for viejo, nuevo in _SUSTITUCIONES.items():
         texto = texto.replace(viejo, nuevo)
     # Aquí se inserta el * porque SymPy leería "x(x+1)" como una función llamada x, no como x multiplicado por (x+1).
-    texto = re.sub(r"\b([xXyY])\s*\(", lambda m: m.group(1).lower() + "*(", texto)
+    texto = re.sub(r"\b([xXyYtT])\s*\(", lambda m: m.group(1).lower() + "*(", texto)
+    # En las EDO de orden n se puede escribir y', y'', etc. (se cambian por y1, y2, …: una variable cada una).
+    texto = re.sub(r"(?<![A-Za-z_])([yY])('+)", lambda m: f"y{len(m.group(2))}", texto)
     return texto.strip()
 
 
@@ -92,13 +95,17 @@ def _validar(texto: str, local: dict | None = None) -> None:
 
 
 def parsear(texto: str, variables: tuple[str, ...] = ("x",)) -> sp.Expr:
-    """Convierte texto en una expresión SymPy en la variable x (o en x, y), o lanza ErrorExpresion."""
+    """Convierte texto en una expresión SymPy en la variable x (o en x, y; o en t, y, y1, … en las EDO)."""
     original = (texto or "").strip()
     texto = _normalizar(original)
-    # Aquí se arma el diccionario de nombres conocidos según las variables permitidas (x sola, o x y y).
+    # Aquí se arma el diccionario de nombres conocidos según las variables permitidas (x sola, x y y, t y y…).
     local = dict(_LOCAL)
-    if "y" in variables:
-        local.update({"y": Y, "Y": Y})
+    for v in variables:
+        local[v] = sp.Symbol(v)
+        if len(v) == 1:
+            local[v.upper()] = local[v]   # X, Y o T en mayúscula valen lo mismo que en minúscula.
+    if "x" not in variables:
+        del local["x"], local["X"]
     _validar(texto, local)
     try:
         # Ya con el texto validado se lee con los diccionarios cerrados de arriba.
@@ -122,10 +129,10 @@ def parsear(texto: str, variables: tuple[str, ...] = ("x",)) -> sp.Expr:
             + ". Funciones disponibles: sin, cos, tan, exp, log, ln, sqrt, abs, entre otras."
         )
     # Si quedó algún símbolo distinto de x (por ejemplo "sinx" se lee como s*i*n*x), se avisa en lugar de calcular algo raro.
-    permitidas = {X} | ({Y} if "y" in variables else set())
+    permitidas = {sp.Symbol(v) for v in variables}
     extra = sorted(str(s) for s in expr.free_symbols if s not in permitidas)
     if extra:
-        nombres = " y ".join(variables)
+        nombres = ", ".join(variables[:-1]) + " y " + variables[-1] if len(variables) > 1 else variables[0]
         raise ErrorExpresion(
             f"Solo se admite{'n las variables' if len(variables) > 1 else ' la variable'} {nombres}; encontré: "
             + ", ".join(extra)
@@ -198,6 +205,17 @@ def parsear_funcion(texto: str):
 
 
 # ----------------------------------------------------------------------------- funciones de dos variables
+def compilar_vars(expr: sp.Expr, nombres: tuple[str, ...]):
+    """Función numérica de varias variables (EDO: f(t, y) o f(t, y, y1, …)); recibe y devuelve floats."""
+    f_num = sp.lambdify([sp.Symbol(v) for v in nombres], expr, modules=["numpy"])
+
+    def f(*valores):
+        with np.errstate(all="ignore"):
+            return float(f_num(*[float(v) for v in valores]))
+
+    return f
+
+
 def compilar_xy(expr: sp.Expr):
     """f(x, y) numérica (para las integrales dobles). Acepta números o arreglos del mismo tamaño."""
     f_num = sp.lambdify((X, Y), expr, modules=["numpy"])

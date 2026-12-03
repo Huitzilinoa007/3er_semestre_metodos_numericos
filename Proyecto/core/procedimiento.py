@@ -13,6 +13,9 @@ from .formato import tex_tol, txt_num, txt_sci
 from .parser import X, latex_de
 from .procedimiento_directos import METODOS as _DIRECTOS
 from .procedimiento_directos import bloques_directo, detalle_directo, etiqueta_paso_directo
+from .procedimiento_parcial3 import METODOS_PARCIAL3
+
+_DIRECTOS.update(METODOS_PARCIAL3)   # EDO y mínimos cuadrados usan el mismo formato que los métodos directos.
 
 CERRADOS = ("biseccion", "falsa_posicion")
 

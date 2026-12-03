@@ -306,6 +306,11 @@ from .ejecutores_directos import EJECUTORES_DIRECTOS  # noqa: E402
 
 EJECUTORES.update(EJECUTORES_DIRECTOS)
 
+# Métodos del 3er parcial (EDO y mínimos cuadrados), también en su propio archivo.
+from .ejecutores_parcial3 import EJECUTORES_PARCIAL3  # noqa: E402
+
+EJECUTORES.update(EJECUTORES_PARCIAL3)
+
 
 def ejecutar(metodo: str, textos: dict, numeros: dict, tol: float, n_max: int) -> Resultado:
     # Punto único de entrada para la interfaz: así la app no necesita saber nada de cada método.

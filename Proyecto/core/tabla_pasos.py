@@ -336,3 +336,183 @@ def calendario(plan: list[Paso], n_filas: int, filas_detalladas: int = 3, max_cu
             hasta = por_fila[bloque[-1]][-1] + 1
             cuadros.append(Cuadro(hasta, None, bloque[-1], True))
     return cuadros
+
+
+# ----------------------------------------------------------------------------- métodos del 3er parcial
+# EDO: una fila por nodo tᵢ (la fila 0 es la condición inicial). Mínimos cuadrados: una fila por dato (xᵢ, yᵢ)
+# o, en la continua, una fila por ecuación normal. Muchas columnas dependen del caso (cuántos k, cuántas
+# derivadas, cuántas funciones φ…), por eso las reglas devuelven un diccionario que acepta cualquier columna.
+class _Reglas(dict):
+    def __missing__(self, columna):
+        return _r([], "")
+
+
+def _cols(res, prefijo):
+    return [c for c in res.df.columns if str(c).startswith(prefijo)]
+
+
+def _reglas_edo_comunes(i, res, R):
+    p = i - 1
+    R["i"] = _r([], "índice del nodo")
+    R["tᵢ"] = _r([(p, "tᵢ")], "tᵢ = tᵢ₋₁ + h") if i else _r([], "t₀ = a")
+    R["y(tᵢ)"] = _r([(i, "tᵢ")], "solución exacta evaluada en tᵢ")
+    R["error real"] = _r([(i, "y(tᵢ)"), (i, "wᵢ")], "|y(tᵢ) − wᵢ|")
+    return R
+
+
+def _reglas_euler(i, res):
+    R = _reglas_edo_comunes(i, res, _Reglas())
+    if i == 0:
+        R["wᵢ"] = _r([], "w₀ = α (condición inicial)")
+        return R
+    R["f(tᵢ₋₁, wᵢ₋₁)"] = _r([(i - 1, "tᵢ"), (i - 1, "wᵢ")], "pendiente en el nodo anterior")
+    R["wᵢ"] = _r([(i - 1, "wᵢ"), (i, "f(tᵢ₋₁, wᵢ₋₁)")], "wᵢ = wᵢ₋₁ + h·f(tᵢ₋₁, wᵢ₋₁)")
+    return R
+
+
+def _reglas_taylor(i, res):
+    R = _reglas_edo_comunes(i, res, _Reglas())
+    if i == 0:
+        R["wᵢ"] = _r([], "w₀ = α (condición inicial)")
+        return R
+    ders = [c for c in res.df.columns if str(c).startswith("f")]
+    col_T = _cols(res, "T")[0]
+    for c in ders:
+        R[c] = _r([(i - 1, "tᵢ"), (i - 1, "wᵢ")], f"{c} evaluada en (tᵢ₋₁, wᵢ₋₁)")
+    R[col_T] = _r([(i, c) for c in ders], "T = f + h/2!·f' + h²/3!·f'' + …")
+    R["wᵢ"] = _r([(i - 1, "wᵢ"), (i, col_T)], "wᵢ = wᵢ₋₁ + h·T")
+    return R
+
+
+def _reglas_rk(i, res):
+    R = _reglas_edo_comunes(i, res, _Reglas())
+    if i == 0:
+        R["wᵢ"] = _r([], "w₀ = α (condición inicial)")
+        return R
+    ks = _cols(res, "k_")
+    for j, c in enumerate(ks):
+        R[c] = _r([(i - 1, "tᵢ"), (i - 1, "wᵢ")] + [(i, k) for k in ks[:j]], f"k{j + 1} = h·f(…) con los k anteriores")
+    R["wᵢ"] = _r([(i - 1, "wᵢ")] + [(i, k) for k in ks], "wᵢ = wᵢ₋₁ + combinación de los k")
+    return R
+
+
+def _reglas_rkf45(i, res):
+    R = _Reglas()
+    p = i - 1
+    R["paso"] = _r([], "número de intento")
+    R["y(tᵢ)"] = _r([(i, "tᵢ")], "solución exacta en t")
+    R["error real"] = _r([(i, "y(tᵢ)"), (i, "wᵢ")], "|y(t) − w|")
+    if i == 0:
+        R["tᵢ"], R["wᵢ"] = _r([], "t = a"), _r([], "w = α (condición inicial)")
+        return R
+    R["h"] = _r([(p, "h"), (p, "δ")], "h = δ·h anterior (limitado a [0.1h, 4h] y a h máx.)") if i > 1 else _r([], "h = h máximo")
+    ks = [f"k_{j}" for j in range(1, 7)]
+    for j, c in enumerate(ks):
+        R[c] = _r([(p, "tᵢ"), (p, "wᵢ"), (i, "h")] + [(i, k) for k in ks[:j]], f"k{j + 1} de Fehlberg")
+    R["R"] = _r([(i, "h")] + [(i, k) for k in ks], "R = |k₁/360 − 128k₃/4275 − 2197k₄/75240 + k₅/50 + 2k₆/55| / h")
+    R["δ"] = _r([(i, "R")], "δ = 0.84·(TOL/R)^(1/4)")
+    R["decisión"] = _r([(i, "R")], "si R ≤ TOL se acepta; si no, se rechaza")
+    R["tᵢ"] = _r([(p, "tᵢ"), (i, "h"), (i, "decisión")], "si se acepta: t + h; si no, t no cambia")
+    R["wᵢ"] = _r([(p, "wᵢ"), (i, "decisión")] + [(i, k) for k in ks], "si se acepta: w + 25k₁/216 + 1408k₃/2565 + …")
+    return R
+
+
+def _reglas_adams(i, res):
+    R = _reglas_edo_comunes(i, res, _Reglas())
+    fcol = "fᵢ = f(tᵢ, wᵢ)"
+    pasos = res.ctx["pasos"]
+    metodo = res.df["método"].iloc[i]
+    R["método"] = _r([], "cómo se obtiene wᵢ")
+    R["correcciones"] = _r([(i, "predicción")], "veces que se aplicó el corrector")
+    R[fcol] = _r([(i, "tᵢ"), (i, "wᵢ")], "fᵢ = f(tᵢ, wᵢ) (se guarda para los pasos siguientes)")
+    if i == 0:
+        R["wᵢ"] = _r([], "w₀ = α (condición inicial)")
+        R["predicción"] = _r([], "no hay predicción en los valores de arranque")
+        return R
+    previas = [(i - 1 - j, fcol) for j in range(pasos)]
+    previas_pred = [(i - 1 - j, fcol) for j in range(pasos + 1)]   # El predictor de Moulton usa un paso más.
+    if metodo.startswith("RK4"):
+        R["wᵢ"] = _r([(i - 1, "tᵢ"), (i - 1, "wᵢ")], "un paso de RK4 (valor de arranque)")
+        R["predicción"] = _r([], "no hay predicción en los valores de arranque")
+    elif metodo.startswith("AB"):
+        R["wᵢ"] = _r([(i - 1, "wᵢ")] + previas, f"Adams-Bashforth con las {pasos} pendientes anteriores")
+    else:
+        R["predicción"] = _r([(i - 1, "wᵢ")] + previas_pred, f"predicción con Adams-Bashforth de {pasos + 1} pasos")
+        R["wᵢ"] = _r([(i - 1, "wᵢ"), (i, "predicción")] + previas, "corrección con Adams-Moulton")
+    return R
+
+
+def _reglas_sistema(i, res):
+    R = _reglas_edo_comunes(i, res, _Reglas())
+    us = _cols(res, "u_")
+    R["error real"] = _r([(i, "y(tᵢ)"), (i, "u_1")], "|y(tᵢ) − u₁|")
+    for j, c in enumerate(us):
+        if i == 0:
+            R[c] = _r([], f"condición inicial u{j + 1}(a)")
+        else:
+            R[c] = _r([(i - 1, "tᵢ")] + [(i - 1, u) for u in us], f"componente {j + 1} del paso vectorial")
+    return R
+
+
+def _reglas_mc_puntos(i, res):
+    R = _Reglas()
+    R["i"], R["xᵢ"], R["yᵢ"] = _r([], "número de dato"), _r([], "dato xᵢ"), _r([], "dato yᵢ")
+    for c in res.df.columns:
+        c = str(c)
+        if c.startswith("xᵢ") and c != "xᵢ":
+            R[c] = _r([(i, "xᵢ"), (i, "yᵢ")], f"{c} (se suma en el sistema normal)") if "·yᵢ" in c else \
+                _r([(i, "xᵢ")], f"{c} (se suma en el sistema normal)")
+        elif c.startswith("φ_"):
+            R[c] = _r([(i, "xᵢ")], f"{c}: columna de la matriz Z")
+    xcol = next((c for c in res.df.columns if str(c).startswith("Xᵢ =")), None)
+    if xcol:
+        R[xcol] = _r([(i, "xᵢ")], xcol)
+        R["Yᵢ = ln yᵢ"] = _r([(i, "yᵢ")], "Yᵢ = ln yᵢ")
+        R["Xᵢ²"] = _r([(i, xcol)], "Xᵢ²")
+        R["Xᵢ·Yᵢ"] = _r([(i, xcol), (i, "Yᵢ = ln yᵢ")], "Xᵢ·Yᵢ")
+    R["P(xᵢ)"] = _r([(i, "xᵢ")], "polinomio ajustado evaluado en xᵢ")
+    R["(yᵢ − P(xᵢ))²"] = _r([(i, "yᵢ"), (i, "P(xᵢ)")], "error al cuadrado de este dato")
+    R["ŷᵢ"] = _r([(i, c) for c in _cols(res, "φ_")] or [(i, "xᵢ")], "modelo ajustado evaluado en xᵢ")
+    R["(yᵢ − ŷᵢ)²"] = _r([(i, "yᵢ"), (i, "ŷᵢ")], "error al cuadrado de este dato")
+    return R
+
+
+def _reglas_mc_continua(i, res):
+    R = _Reglas()
+    R["j"] = _r([], "número de ecuación normal")
+    coefs = _cols(res, "coef. de")
+    for k, c in enumerate(coefs):
+        R[c] = _r([], f"∫ x^(j+{k}) dx = (b^(j+{k + 1}) − a^(j+{k + 1})) / (j+{k + 1})")
+    R["∫ xʲ f(x) dx"] = _r([], "∫ xʲ f(x) dx con cuadratura de alta precisión")
+    R["aⱼ"] = _r([(i, c) for c in coefs] + [(i, "∫ xʲ f(x) dx")],
+                 "coeficiente aⱼ: sale de resolver todas las ecuaciones juntas")
+    return R
+
+
+_ORDEN_EDO = ["i", "tᵢ", "f(tᵢ₋₁, wᵢ₋₁)", "f", "f'", "f''", "f'''", "f⁽⁴⁾", "f⁽⁵⁾"] + \
+             [f"T⁽{s}⁾" for s in "¹²³⁴⁵⁶"] + [f"k_{j}" for j in range(1, 5)] + ["wᵢ", "y(tᵢ)", "error real"]
+_ORDEN_ADAMS = ["i", "tᵢ", "método", "predicción", "correcciones", "wᵢ", "fᵢ = f(tᵢ, wᵢ)", "y(tᵢ)", "error real"]
+_POT = ["xᵢ" + s for s in "²³⁴⁵⁶⁷⁸⁹"] + ["xᵢ¹⁰", "xᵢ¹¹", "xᵢ¹²"]
+_ORDEN_MC = (["i", "xᵢ", "yᵢ"] + _POT + ["xᵢ·yᵢ"] + [p + "·yᵢ" for p in _POT] + ["P(xᵢ)", "(yᵢ − P(xᵢ))²"]
+             + ["Xᵢ = xᵢ", "Xᵢ = ln xᵢ", "Yᵢ = ln yᵢ", "Xᵢ²", "Xᵢ·Yᵢ"] + [f"φ_{j}(xᵢ)" for j in range(1, 9)]
+             + ["ŷᵢ", "(yᵢ − ŷᵢ)²"])
+PLANES.update({
+    "euler": (_ORDEN_EDO, _reglas_euler),
+    "taylor": (_ORDEN_EDO, _reglas_taylor),
+    "rk2": (_ORDEN_EDO, _reglas_rk),
+    "rk3": (_ORDEN_EDO, _reglas_rk),
+    "rk4": (_ORDEN_EDO, _reglas_rk),
+    "rkf45": (["paso", "h"] + [f"k_{j}" for j in range(1, 7)] + ["R", "δ", "decisión", "tᵢ", "wᵢ", "y(tᵢ)", "error real"],
+              _reglas_rkf45),
+    "ab2": (_ORDEN_ADAMS, _reglas_adams),
+    "ab3": (_ORDEN_ADAMS, _reglas_adams),
+    "ab4": (_ORDEN_ADAMS, _reglas_adams),
+    "am2": (_ORDEN_ADAMS, _reglas_adams),
+    "am3": (_ORDEN_ADAMS, _reglas_adams),
+    "sistema_orden_n": (["i", "tᵢ"] + [f"u_{j}" for j in range(1, 9)] + ["y(tᵢ)", "error real"], _reglas_sistema),
+    "mc_lineal": (_ORDEN_MC, _reglas_mc_puntos),
+    "mc_polinomial": (_ORDEN_MC, _reglas_mc_puntos),
+    "mc_exponencial": (_ORDEN_MC, _reglas_mc_puntos),
+    "mc_combinacion": (_ORDEN_MC, _reglas_mc_puntos),
+    "mc_continua": (["j"] + [f"coef. de a_{k}" for k in range(9)] + ["∫ xʲ f(x) dx", "aⱼ"], _reglas_mc_continua),
+})

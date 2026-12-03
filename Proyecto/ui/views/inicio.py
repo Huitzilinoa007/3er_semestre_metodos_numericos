@@ -31,7 +31,11 @@ def inicio() -> None:
             "- **Interpolación:** Neville y Hermite (Lagrange, diferencias divididas y splines en desarrollo).\n"
             "- **Derivadas:** fórmulas de 2 y 5 puntos (3 puntos y Richardson en desarrollo).\n"
             "- **Integrales:** trapecio, Simpson 3/8, cuadratura adaptativa e integrales dobles "
-            "(Simpson 1/3, Romberg y Gauss en desarrollo)."
+            "(Simpson 1/3, Romberg y Gauss en desarrollo).\n"
+            "- **EDO:** Euler, Taylor, Runge-Kutta (2, 3, 4 y Fehlberg), Adams-Bashforth y Adams-Moulton, "
+            "y EDO de orden n como sistema.\n"
+            "- **Aproximación:** mínimos cuadrados lineal, polinomial, exponencial/potencial, continua y con "
+            "combinación lineal de funciones."
         )
     # La guía de sintaxis va escondida en un expander porque solo hace falta la primera vez.
     with st.expander("Sintaxis matemática admitida"):
