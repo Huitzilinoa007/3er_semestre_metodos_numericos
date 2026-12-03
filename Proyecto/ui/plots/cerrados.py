@@ -94,7 +94,7 @@ def graficar_metodo_cerrado(f, df, rango_x: tuple):
     fig.update_layout(
         updatemenus=[dict(
             type="buttons", showactive=False, x=0.0, y=-0.22, xanchor="left", yanchor="top",
-            bgcolor="#1A2330", bordercolor=E.GRIS, font=dict(color=E.TEXTO),
+            bgcolor="#22302B", bordercolor=E.GRIS, font=dict(color=E.TEXTO),
             buttons=[
                 dict(label="▶ Play", method="animate",
                      args=[None, dict(frame=dict(duration=700, redraw=True), fromcurrent=True)]),

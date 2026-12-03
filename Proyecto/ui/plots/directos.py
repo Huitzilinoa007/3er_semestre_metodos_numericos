@@ -56,7 +56,7 @@ def figura_punto_flotante(res, k, rango=None):
                       fillcolor=colores[i], opacity=0.85 if i != resaltado else 1.0,
                       line=dict(color=borde, width=4), layer="below")
     fig.add_trace(go.Scatter(x=[i + 0.46 for i in range(total)], y=[0.5] * total, mode="text", text=textos,
-                             textfont=dict(color="#0B0F14", size=14 if total <= 32 else 9), hoverinfo="skip",
+                             textfont=dict(color="#141D1A", size=14 if total <= 32 else 9), hoverinfo="skip",
                              showlegend=False))
     for nombre, x0, x1, color in (("signo", 0, 1, E.CORAL), ("exponente", 1, 1 + n_exp, E.VIOLETA),
                                   ("mantisa", 1 + n_exp, total, E.CIAN)):
@@ -82,7 +82,7 @@ def figura_punto_flotante_inv(res, k, rango=None):
         fig.add_shape(type="rect", x0=i, x1=i + 0.92, y0=0, y1=1, fillcolor=color, opacity=1.0 if i == resaltado else 0.8,
                       line=dict(color=E.AMBAR if i == resaltado else "rgba(0,0,0,0)", width=4), layer="below")
     fig.add_trace(go.Scatter(x=[i + 0.46 for i in range(total)], y=[0.5] * total, mode="text", text=list(bits),
-                             textfont=dict(color="#0B0F14", size=14 if total <= 32 else 9), hoverinfo="skip",
+                             textfont=dict(color="#141D1A", size=14 if total <= 32 else 9), hoverinfo="skip",
                              showlegend=False))
     for nombre, x0, x1, color in (("signo", 0, 1, E.CORAL), ("exponente", 1, 1 + n_exp, E.VIOLETA),
                                   ("mantisa", 1 + n_exp, total, E.CIAN)):

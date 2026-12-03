@@ -598,6 +598,22 @@ def _conclusion_continua(res, d):
                       "mucho los coeficientes); por eso en la práctica se usan polinomios ortogonales (Legendre).")]
 
 
+# ============================================================================= ecuación del ajuste (tarjeta de resultados)
+def ecuacion_ajuste(res, d=6):
+    """LaTeX de la función ajustada; se muestra bajo las tarjetas porque es muy larga para caber en una."""
+    c = res.ctx
+    if res.id in ("mc_lineal", "mc_polinomial", "mc_continua"):
+        return rf"P(x) = {_poli_tex(c['coefs'], d)}"
+    if res.id == "mc_exponencial":
+        return (rf"y = {N(c['b'], d)}\,e^{{{N(c['a'], d)}x}}" if c["modelo"] == "exponencial"
+                else rf"y = {N(c['b'], d)}\,x^{{{N(c['a'], d)}}}")
+    if res.id == "mc_combinacion":
+        return r"y \approx " + "".join((("-" if a < 0 else "") if j == 0 else (" - " if a < 0 else " + ")) + N(abs(a), d)
+                                       + ("" if c["exprs"][j] == 1 else rf"\,{c['latex_phis'][j]}")
+                                       for j, a in enumerate(c["A"]))
+    return None
+
+
 # ============================================================================= registro
 # id -> (planteamiento, datos, paso, conclusión, título de la sección de pasos)
 METODOS_PARCIAL3 = {

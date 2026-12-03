@@ -268,7 +268,7 @@ def _ej_polinomial(id_metodo):
         xs, ys, expr = _datos(t)
         grado = 1 if id_metodo == "mc_lineal" else _entero(n["grado"], "El grado n", 1, 6)
         coefs, M, v, df, E = mc.polinomial_discreta(xs, ys, grado)
-        ecuacion = "P(x) = " + poli_texto(coefs, 4)
+        ecuacion = "Recta" if grado == 1 else f"Grado {grado}"
         kpis = _kpis_ajuste(ecuacion, "Coeficientes: " + ", ".join(f"a{k} = {c:.6g}" for k, c in enumerate(coefs)),
                             E, f"{len(xs)} puntos, grado {grado}", _r2(ys, E))
         kpis.insert(1, _kpi("Puntos", str(len(xs)), f"{grado + 1} incógnitas (a₀ … a{grado})"))
@@ -283,9 +283,10 @@ def _ej_linealizada(t, n, tol, nmax):
     modelo = "potencial" if "potencial" in (t.get("modelo") or "").lower() else "exponencial"
     a, b, (c0, c1), M, v, df, e_recta, E = mc.linealizada(xs, ys, modelo)
     ecuacion = f"y = {b:.6g}·e^({a:.6g}x)" if modelo == "exponencial" else f"y = {b:.6g}·x^{a:.6g}"
-    kpis = [_kpi_valor("Ajuste", ecuacion, f"a = {a:.8g},  b = e^{c0:.6g} = {b:.8g}"),
-            _kpi("Recta ajustada", f"Y = {c0:.5g} {'−' if c1 < 0 else '+'} {abs(c1):.5g}X",
-                 "Y = ln y,  X = " + ("x" if modelo == "exponencial" else "ln x")),
+    kpis = [_kpi_valor("Ajuste", modelo.capitalize(), f"{ecuacion}   (a = {a:.8g},  b = e^{c0:.6g} = {b:.8g})"),
+            _kpi("Pendiente de la recta", f"{c1:.5g}",
+                 f"Recta linealizada: Y = {c0:.5g} {'−' if c1 < 0 else '+'} {abs(c1):.5g}X,  Y = ln y,  X = "
+                 + ("x" if modelo == "exponencial" else "ln x")),
             _kpi_error("Error E = Σ(yᵢ − ŷᵢ)²", txt_sci(E), f"En los datos linealizados: {txt_sci(e_recta)}"),
             _kpi("Coeficiente R² (original)", f"{_r2(ys, E):.6f}", "1 es un ajuste perfecto.", clave="kpi_estado_ok")]
     ctx = dict(xs=xs, ys=ys, modelo=modelo, a=a, b=b, c0=c0, c1=c1, M=M, v=v, E=E, e_recta=e_recta, expr=expr,
@@ -326,7 +327,7 @@ def _ej_combinacion(t, n, tol, nmax):
         termino = "" if e == 1 else ("·" + sp.sstr(e).replace("**", "^"))
         signo = ("−" if aj < 0 else "") if j == 0 else (" − " if aj < 0 else " + ")
         partes.append(f"{signo}{abs(aj):.4f}{termino}")
-    kpis = _kpis_ajuste("y ≈ " + "".join(partes), ", ".join(f"a{j + 1} = {a:.6g}" for j, a in enumerate(A)), E,
+    kpis = _kpis_ajuste(f"{len(A)} funciones", "y ≈ " + "".join(partes) + "   ·   " + ", ".join(f"a{j + 1} = {a:.6g}" for j, a in enumerate(A)), E,
                         f"{len(xs)} puntos, {len(A)} funciones", _r2(ys, E))
     kpis.insert(1, _kpi("Matriz Z", f"{Z.shape[0]} × {Z.shape[1]}", "Una fila por dato y una columna por función φⱼ."))
     ctx = dict(xs=xs, ys=ys, exprs=exprs, phis=phis, latex_phis=[latex_de(e) for e in exprs], A=A, Z=Z, ZtZ=ZtZ,
@@ -341,7 +342,7 @@ def _ej_continua(t, n, tol, nmax):
     grado = _entero(n["grado"], "El grado n", 1, 8)
     f_mp = sp.lambdify(X, expr, modules=["mpmath"])
     coefs, M, v, df, E = mc.polinomial_continua(f_mp, a, b, grado)
-    kpis = [_kpi_valor("Polinomio", "P(x) = " + poli_texto(coefs, 4), f"Grado {grado} en [{a:g}, {b:g}]"),
+    kpis = [_kpi_valor("Polinomio", f"Grado {grado}", "P(x) = " + poli_texto(coefs, 6) + f" en [{a:g}, {b:g}]"),
             _kpi("Coeficientes", ", ".join(f"{c:.5g}" for c in coefs[:4]) + (" …" if len(coefs) > 4 else ""),
                  ", ".join(f"a{k} = {c:.10g}" for k, c in enumerate(coefs))),
             _kpi_error("Error E = ∫(f − P)² dx", txt_sci(E), "Integral calculada con alta precisión (mpmath)."),

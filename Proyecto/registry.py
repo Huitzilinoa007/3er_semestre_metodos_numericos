@@ -74,14 +74,14 @@ METODOS: dict[str, MetodoSpec] = {m.id: m for m in (
         "Divide el intervalo a la mitad en cada paso y conserva la mitad donde f cambia de signo.",
         "Escribe f(x) y un intervalo [a, b] donde f cambie de signo; después presiona Calcular.",
         r"c_k = \dfrac{a_k + b_k}{2}", (_F,),
-        (Campo("a", "Límite a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
+        (Campo("a", "Límite inferior a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
         bolzano=True, animacion_continua=True),
     MetodoSpec(
         "falsa_posicion", "Regla Falsa", RAICES,
         "Usa el cruce con el eje x de la recta que une los extremos del intervalo.",
         "Escribe f(x) y un intervalo [a, b] donde f cambie de signo; después presiona Calcular.",
         r"c_k = b - \dfrac{f(b)\,(a-b)}{f(a)-f(b)}", (_F,),
-        (Campo("a", "Límite a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
+        (Campo("a", "Límite inferior a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
         bolzano=True, animacion_continua=True),
     MetodoSpec(
         "newton", "Newton-Raphson", RAICES,

@@ -1,5 +1,5 @@
 /* ====================================================================================
-   Tema oscuro "laboratorio nocturno".
+   Tema oscuro "pizarra" (mismos tonos verdes que .streamlit/config.toml).
    Aquí se usan variables CSS (--nombre) para que cada color se defina UNA sola vez y
    cambiar la paleta sea tocar solo este bloque.
    ==================================================================================== */
@@ -7,11 +7,11 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap");
 
 :root {
-  --fondo: #0B0F14;       /* Fondo de la página. */
-  --superficie: #131A23;  /* Tarjetas. */
-  --elevada: #1A2330;     /* Encabezados de tabla y elementos que "flotan". */
-  --hoja: #0F1620;        /* Fondo de la hoja de desarrollo. */
-  --borde: #2A3647;
+  --fondo: #141D1A;       /* Fondo de la página (pizarra). */
+  --superficie: #1A2521;  /* Tarjetas. */
+  --elevada: #22302B;     /* Encabezados de tabla y elementos que "flotan". */
+  --hoja: #17211D;        /* Fondo de la hoja de desarrollo. */
+  --borde: #32443D;
   --texto: #E8EDF4;
   --gris: #93A1B5;        /* Texto secundario. */
   --cian: #38BDF8;        /* Acento principal. */
@@ -26,10 +26,12 @@
    El header NO se oculta: ahí vive el menú de navegación superior. */
 #MainMenu, footer, [data-testid="stDecoration"], [data-testid="stStatusWidget"],
 [data-testid="stAppDeployButton"], [data-testid="stMainMenu"], .stDeployButton { display: none !important; }
-header[data-testid="stHeader"] { background: transparent; }
+/* Fondo sólido en el menú de arriba: así el contenido no se encima con él al hacer scroll. */
+header[data-testid="stHeader"] { background: rgba(20, 29, 26, .97); border-bottom: 1px solid var(--borde);
+                                 backdrop-filter: blur(6px); }
 
 /* Ancho máximo del contenido: más ancho que el predeterminado para que quepan tabla y gráficas. */
-.block-container { max-width: 1240px; padding-top: 2.2rem; padding-bottom: 5rem; }
+.block-container { max-width: 1240px; padding-top: 4.6rem; padding-bottom: 5rem; }
 
 /* ---- Tipografías (respaldo del config.toml: sin internet se usan las del sistema) ---- */
 .stApp { font-family: "DM Sans", system-ui, sans-serif; }
@@ -99,7 +101,7 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; }
   background-image:
     linear-gradient(to right, transparent 10px, rgba(251,191,36,.45) 10px, rgba(251,191,36,.45) 11px, transparent 11px),
     repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(147,161,181,.07) 31px, rgba(147,161,181,.07) 32px);
-  border: 1px solid var(--borde); border-radius: 14px; box-shadow: none; padding-left: .6rem; }
+  border: 1px solid var(--borde); border-radius: 14px; box-shadow: none; padding-left: 1.5rem; }
 /* Títulos (####) y subtítulos (#####) de la hoja con jerarquía clara: título cian con línea, subtítulo ámbar con cuadrito. */
 .st-key-hoja h4 { font-size: 1.2rem; color: var(--cian) !important; border-bottom: 1px solid var(--borde);
                   padding: 0 0 .4rem; margin: 1.8rem 0 .9rem; }
@@ -119,11 +121,11 @@ table.tabla { border-collapse: separate; border-spacing: 0; width: 100%;
 table.tabla th { position: sticky; top: 0; z-index: 1; background: var(--elevada); color: var(--gris);
                  font-family: "DM Sans", sans-serif; font-weight: 600; text-align: right;
                  padding: .65rem .95rem; border-bottom: 1px solid var(--borde); white-space: nowrap; }
-table.tabla td { text-align: right; padding: .5rem .95rem; border-bottom: 1px solid rgba(42,54,71,.55);
+table.tabla td { text-align: right; padding: .5rem .95rem; border-bottom: 1px solid rgba(50,68,61,.55);
                  white-space: nowrap; color: var(--texto); transition: background-color .25s ease; }
 table.tabla td:first-child { color: var(--gris); }
 /* Celda todavía sin llenar: solo un puntito tenue, para ver que "falta" sin estorbar. */
-table.tabla td.vacia::after { content: "·"; color: #3A485C; }
+table.tabla td.vacia::after { content: "·"; color: #3F5249; }
 /* Celdas que se USAN para calcular la nueva: azul. */
 table.tabla td.fuente { background: rgba(56,189,248,.18); box-shadow: inset 0 0 0 1px rgba(56,189,248,.7); color: #BEE9FD; }
 /* Celda que se CALCULA ahora: ámbar con un pequeño "latido". */
@@ -154,3 +156,25 @@ button[data-baseweb="tab"] { font-family: "Sora", sans-serif; font-weight: 600; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- Portada: tarjetas de categoría y cifras ---- */
+.portada-cifras { display: flex; flex-wrap: wrap; gap: 1rem; margin: .4rem 0 1.4rem; }
+.cifra { background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; padding: .9rem 1.3rem;
+         min-width: 150px; }
+.cifra b { display: block; font-family: "Sora", sans-serif; font-size: 1.9rem; color: var(--ambar); line-height: 1.1; }
+.cifra span { color: var(--gris); font-size: .88rem; }
+.categorias { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin: .6rem 0 1.6rem; }
+.categoria { background: var(--superficie); border: 1px solid var(--borde); border-top: 4px solid var(--cian);
+             border-radius: 14px; padding: 1rem 1.15rem 1.1rem; }
+.categoria h3 { font-size: 1.08rem; margin: 0 0 .15rem; padding: 0; color: var(--texto); }
+.categoria .cuantos { color: var(--gris); font-size: .82rem; margin: 0 0 .6rem; }
+.categoria ul { margin: 0; padding-left: 1.05rem; }
+.categoria li { color: var(--texto); font-size: .9rem; margin: .12rem 0; }
+.categoria li.pendiente { color: var(--gris); font-style: italic; }
+.categoria.c1 { border-top-color: var(--ambar); }
+.categoria.c2 { border-top-color: var(--cian); }
+.categoria.c3 { border-top-color: var(--violeta); }
+.categoria.c4 { border-top-color: var(--menta); }
+.categoria.c5 { border-top-color: var(--coral); }
+.categoria.c6 { border-top-color: var(--cian); }
+.categoria.c0 { border-top-color: var(--violeta); }
