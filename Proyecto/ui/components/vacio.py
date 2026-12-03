@@ -17,6 +17,7 @@ TABLA_SINTAXIS = """
 | Logaritmos | `log(x)` y `ln(x)` (naturales), `log10(x)` | `ln(x) - 1` |
 | Valor absoluto | `abs(x)` | `abs(x) - 2` |
 | Constantes | `pi`, `e` | `cos(pi*x)` |
+| EDO | variables `t` y `y`; derivadas `y'`, `y''` | `y - t^2 + 1` |
 """
 
 

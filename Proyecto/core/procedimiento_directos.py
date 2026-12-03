@@ -522,7 +522,9 @@ METODOS = {
 
 def etiqueta_paso_directo(res, k: int, final: bool = False) -> str:
     nombre = res.ctx.get("nombre_paso", "Paso")
-    if res.id in ("neville", "hermite", "trapecio", "simpson38", "doble_trapecio", "doble_simpson38"):
+    from .procedimiento_parcial3 import INDICE_DESDE_CERO
+    if res.id in ("neville", "hermite", "trapecio", "simpson38", "doble_trapecio", "doble_simpson38") \
+            or res.id in INDICE_DESDE_CERO:
         texto = f"{nombre} i = {k - 1}"
     else:
         texto = f"{nombre} {k}"

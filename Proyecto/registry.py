@@ -14,6 +14,8 @@ class Campo:
     simbolo: str = ""   # Para campos de función: f, g o P (se usa en la vista previa LaTeX).
     ayuda: str = ""     # Texto del signo de interrogación junto al campo.
     tipo: str = "funcion"   # Campos de texto: "funcion", "funcion_xy" (f(x, y)), "lista" o "lista_o_funcion".
+                            # EDO: "funcion_ty" (f(t, y)), "funcion_t" (y(t)) y "funcion_tyn" (f(t, y, y', …)).
+                            # Mínimos cuadrados: "lista_funciones" (φ₁, φ₂, … separadas por comas).
                             # Campos numéricos: "numero" o "entero".
     opcional: bool = False  # True si se puede dejar vacío (por ejemplo, las derivadas en Hermite si diste f(x)).
 
@@ -54,6 +56,8 @@ RAICES = "Raíces de Ecuaciones"
 INTERPOLACION = "Interpolación"
 DERIVADAS = "Derivadas Numéricas"
 INTEGRACION = "Integración Numérica"
+EDO = "EDO"
+APROXIMACION = "Aproximación"
 
 # Campos de función que se repiten en varios métodos; se definen una vez para no copiarlos.
 _F = Campo("f", "Función f(x)", "Ingresa tu función, ej: x**3 - 2*x - 5  o  sin(x) - x/2", "f",
@@ -70,14 +74,14 @@ METODOS: dict[str, MetodoSpec] = {m.id: m for m in (
         "Divide el intervalo a la mitad en cada paso y conserva la mitad donde f cambia de signo.",
         "Escribe f(x) y un intervalo [a, b] donde f cambie de signo; después presiona Calcular.",
         r"c_k = \dfrac{a_k + b_k}{2}", (_F,),
-        (Campo("a", "Límite a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
+        (Campo("a", "Límite inferior a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
         bolzano=True, animacion_continua=True),
     MetodoSpec(
         "falsa_posicion", "Regla Falsa", RAICES,
         "Usa el cruce con el eje x de la recta que une los extremos del intervalo.",
         "Escribe f(x) y un intervalo [a, b] donde f cambie de signo; después presiona Calcular.",
         r"c_k = b - \dfrac{f(b)\,(a-b)}{f(a)-f(b)}", (_F,),
-        (Campo("a", "Límite a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
+        (Campo("a", "Límite inferior a", "ej: 1"), Campo("b", "Límite superior b", "ej: 3")),
         bolzano=True, animacion_continua=True),
     MetodoSpec(
         "newton", "Newton-Raphson", RAICES,
@@ -233,6 +237,137 @@ METODOS_PERSONA_A = (
 )
 METODOS.update({m.id: m for m in METODOS_PERSONA_A})
 
+# ---------------------------------------------------------------------------------------------- 3er parcial
+# EDO (problema de valor inicial y' = f(t, y), y(a) = α) y aproximación por mínimos cuadrados.
+_FTY = Campo("f", "Función f(t, y) de y' = f(t, y)", "Ingresa f(t, y), ej: y - t^2 + 1  o  -2t*y", "f",
+             "Usa t y y como variables. Puedes escribir t^2 o t**2, 2t o 2*t, sen(t) o sin(t).", tipo="funcion_ty")
+_EXACTA = Campo("exacta", "Solución exacta y(t) (opcional)", "Si la conoces, ej: (t + 1)^2 - 0.5*exp(t)", "y",
+                "Solo sirve para comparar: se calcula el error real |y(tᵢ) − wᵢ| en cada nodo.", tipo="funcion_t",
+                opcional=True)
+_T_A = Campo("a", "Inicio a", "ej: 0")
+_T_B = Campo("b", "Final b", "ej: 2")
+_ALFA = Campo("alfa", "Condición inicial y(a) = α", "ej: 0.5")
+_H = Campo("h", "Tamaño de paso h", "ej: 0.2", ayuda="(b − a)/h debe ser un número entero de pasos N.")
+_EDO_NUM = (_T_A, _T_B, _ALFA, _H)
+_EDO_TXT = dict(controles=(), etiqueta_pasos=_PASOS, titulo_tabla="Tabla de nodos",
+                desc_tabla="Una fila por nodo tᵢ; cada wᵢ se calcula con las celdas resaltadas en azul.",
+                desc_resultados="Valor en t = b, error real (si diste y(t)) y gráfica para recorrer cada nodo.")
+_INSTR_EDO = "Escribe f(t, y), los extremos a y b, la condición inicial y(a) y el paso h. La solución exacta es opcional."
+_XS_MC = Campo("xs", "Valores xᵢ", "Separados por comas, ej: 1, 2, 3, 4, 5", tipo="lista",
+               ayuda="Escribe los xᵢ separados por comas. Se pueden repetir.")
+_YS_MC = Campo("ys", "Valores yᵢ — lista o función", "Lista: 1.3, 3.5, 4.2, …  o una función, ej: exp(x)", "y",
+               "Escribe tantos valores como xᵢ, separados por comas, o una función de x y se evalúa en los xᵢ.",
+               tipo="lista_o_funcion")
+_MC = dict(controles=(), etiqueta_pasos=_PASOS, titulo_tabla="Tabla de datos",
+           desc_tabla="Una fila por dato; las columnas se suman para armar el sistema de ecuaciones normales.",
+           desc_resultados="Ajuste obtenido, error E y gráfica para recorrer el error de cada dato.")
+
+
+def _edo(id_, nombre, resumen, formula, opciones=(), extra_num=(), **kw):
+    return MetodoSpec(id_, nombre, EDO, resumen, kw.pop("instruccion", _INSTR_EDO), formula, (_FTY, _EXACTA),
+                      _EDO_NUM + tuple(extra_num), campos_opcion=tuple(opciones), **{**_EDO_TXT, **kw})
+
+
+_AB = r"w_{i+1} = w_i + \dfrac{h}{%s}\left[%s\right]"
+_CORRECCION = Opcion("correccion", "Corrector", ("Iterar hasta la tolerancia", "Una sola corrección (predictor-corrector)"),
+                     "Moulton es implícito: se predice con Bashforth y se corrige con Moulton.")
+_AM = dict(controles=("tol", "nmax"), etiqueta_nmax="Máx. correcciones por paso")
+
+METODOS_PARCIAL3 = (
+    _edo("euler", "Método de Euler",
+         "Avanza con la recta tangente: wᵢ₊₁ = wᵢ + h·f(tᵢ, wᵢ). Error global O(h).",
+         r"w_{i+1} = w_i + h\,f(t_i, w_i)"),
+    _edo("taylor", "Método de Taylor de orden n",
+         "Usa el desarrollo de Taylor hasta hⁿ; las derivadas totales de f se calculan solas. Error O(hⁿ).",
+         r"w_{i+1} = w_i + h\,T^{(n)}(t_i, w_i), \quad T^{(n)} = f + \tfrac{h}{2}f' + \cdots + \tfrac{h^{n-1}}{n!}f^{(n-1)}",
+         extra_num=(Campo("orden", "Orden n", "ej: 2", tipo="entero", ayuda="Entre 1 y 6. Con n = 1 es Euler."),),
+         instruccion="Escribe f(t, y), a, b, y(a), h y el orden n. Las derivadas f', f'', … se calculan solas."),
+    _edo("rk2", "Runge-Kutta de orden 2 (RK2)",
+         "Dos evaluaciones de f por paso; elige la variante (Heun, punto medio o Ralston). Error O(h²).",
+         r"k_1 = h f(t_i, w_i), \quad k_2 = h f(t_i + c\,h,\ w_i + c\,k_1), \quad w_{i+1} = w_i + b_1 k_1 + b_2 k_2",
+         opciones=(Opcion("variante", "Variante", ("Euler modificado (Heun)", "Punto medio", "Ralston")),)),
+    _edo("rk3", "Runge-Kutta de orden 3 (RK3)",
+         "Tres evaluaciones de f por paso (Kutta clásico o Heun de 3er orden). Error O(h³).",
+         r"w_{i+1} = w_i + b_1 k_1 + b_2 k_2 + b_3 k_3 \quad (\text{Kutta: } \tfrac{1}{6}, \tfrac{4}{6}, \tfrac{1}{6})",
+         opciones=(Opcion("variante", "Variante", ("Kutta (clásico)", "Heun de 3er orden")),)),
+    _edo("rk4", "Runge-Kutta de orden 4 (RK4)",
+         "El clásico: cuatro pendientes por paso promediadas 1-2-2-1. Error O(h⁴).",
+         r"w_{i+1} = w_i + \tfrac{1}{6}(k_1 + 2k_2 + 2k_3 + k_4)"),
+    MetodoSpec(
+        "rkf45", "Runge-Kutta-Fehlberg (RKF45)", EDO,
+        "Compara RK de orden 4 y 5 en cada paso para estimar el error y ajustar h solo.",
+        "Escribe f(t, y), a, b, y(a), el h máximo y el h mínimo; ajusta la tolerancia TOL.",
+        r"R = \tfrac{1}{h}|\tilde w_{i+1} - w_{i+1}| \le TOL, \qquad \delta = 0.84\,(TOL/R)^{1/4}",
+        (_FTY, _EXACTA), (_T_A, _T_B, _ALFA, Campo("hmax", "h máximo", "ej: 0.25"), Campo("hmin", "h mínimo", "ej: 0.01")),
+        controles=("tol",), etiqueta_pasos=_PASOS, titulo_tabla="Pasos intentados",
+        desc_tabla="Una fila por intento: si R ≤ TOL se acepta y se avanza; si no, se repite con un h menor.",
+        desc_resultados="Valor final, pasos aceptados y rechazados y gráfica del h que se fue usando."),
+    _edo("ab2", "Adams-Bashforth de 2 pasos",
+         "Multipaso explícito con las 2 pendientes anteriores; arranca con RK4. Error O(h²).",
+         _AB % ("2", "3f_i - f_{i-1}")),
+    _edo("ab3", "Adams-Bashforth de 3 pasos",
+         "Multipaso explícito con las 3 pendientes anteriores; arranca con RK4. Error O(h³).",
+         _AB % ("12", "23f_i - 16f_{i-1} + 5f_{i-2}")),
+    _edo("ab4", "Adams-Bashforth de 4 pasos",
+         "Multipaso explícito con las 4 pendientes anteriores; arranca con RK4. Error O(h⁴).",
+         _AB % ("24", "55f_i - 59f_{i-1} + 37f_{i-2} - 9f_{i-3}")),
+    _edo("am2", "Adams-Moulton de 2 pasos",
+         "Multipaso implícito: predice con Bashforth y corrige con Moulton. Error O(h³).",
+         _AB % ("12", "5f_{i+1} + 8f_i - f_{i-1}"), opciones=(_CORRECCION,), **_AM),
+    _edo("am3", "Adams-Moulton de 3 pasos",
+         "Multipaso implícito: predice con Bashforth y corrige con Moulton. Error O(h⁴).",
+         _AB % ("24", "9f_{i+1} + 19f_i - 5f_{i-1} + f_{i-2}"), opciones=(_CORRECCION,), **_AM),
+    MetodoSpec(
+        "sistema_orden_n", "EDO de orden n → sistema de 1er orden", EDO,
+        "Cambia y⁽ⁿ⁾ = F(t, y, y', …) por un sistema u₁' = u₂, …, uₙ' = F y lo resuelve con RK4 (o Euler).",
+        "Escribe la EDO despejada (usa y', y'', … o y1, y2, …), su orden n, las n condiciones iniciales, a, b y h.",
+        r"u_1 = y,\ u_2 = y',\ \ldots,\ u_n = y^{(n-1)} \;\Rightarrow\; u_j' = u_{j+1},\ u_n' = F(t, u_1, \ldots, u_n)",
+        (Campo("f", "y⁽ⁿ⁾ = F(t, y, y', …)", "ej: para y'' − 2y' + 2y = e^(2t)·sin(t):  exp(2t)*sin(t) - 2y + 2y'", "F",
+               "Despeja la derivada más alta. Escribe las derivadas como y', y'' (o y1, y2).", tipo="funcion_tyn"),
+         Campo("iniciales", "Condiciones iniciales y(a), y'(a), …", "Separadas por comas, ej: -0.4, -0.6", tipo="lista",
+               ayuda="Tantos valores como el orden n: y(a), y'(a), y''(a), …"),
+         _EXACTA),
+        (Campo("orden", "Orden n", "ej: 2", tipo="entero"), _T_A, _T_B, _H),
+        campos_opcion=(Opcion("metodo", "Método para el sistema", ("Runge-Kutta 4", "Euler")),), **_EDO_TXT),
+    MetodoSpec(
+        "mc_lineal", "Mínimos cuadrados: lineal (discreta)", APROXIMACION,
+        "La recta y = a₀ + a₁x que minimiza la suma de los errores al cuadrado.",
+        "Escribe los xᵢ y los yᵢ (o una función de x para generarlos) y presiona Calcular.",
+        r"\min E = \sum_{i=1}^{m} (y_i - a_0 - a_1 x_i)^2", (_XS_MC, _YS_MC), (), **_MC),
+    MetodoSpec(
+        "mc_polinomial", "Mínimos cuadrados: polinomial (discreta)", APROXIMACION,
+        "El polinomio de grado n que minimiza la suma de los errores al cuadrado (ecuaciones normales).",
+        "Escribe los xᵢ, los yᵢ y el grado n del polinomio (menor que el número de datos).",
+        r"\sum_{k=0}^{n} a_k \sum_i x_i^{j+k} = \sum_i y_i x_i^{j}, \quad j = 0, \ldots, n", (_XS_MC, _YS_MC),
+        (Campo("grado", "Grado n", "ej: 2", tipo="entero", ayuda="Entre 1 y 6."),), **_MC),
+    MetodoSpec(
+        "mc_exponencial", "Mínimos cuadrados: exponencial y potencial", APROXIMACION,
+        "Ajusta y = b·e^(ax) o y = b·xᵃ linealizando con logaritmos y ajustando una recta.",
+        "Elige el modelo y escribe los xᵢ y los yᵢ (los yᵢ deben ser positivos; en el potencial, también los xᵢ).",
+        r"y = b\,e^{ax} \Rightarrow \ln y = \ln b + a x, \qquad y = b\,x^{a} \Rightarrow \ln y = \ln b + a \ln x",
+        (_XS_MC, _YS_MC), (),
+        campos_opcion=(Opcion("modelo", "Modelo", ("Exponencial y = b·e^(ax)", "Potencial y = b·x^a")),), **_MC),
+    MetodoSpec(
+        "mc_continua", "Mínimos cuadrados: polinomial continua", APROXIMACION,
+        "El polinomio de grado n que mejor aproxima a f(x) en [a, b]: minimiza ∫(f − P)² dx.",
+        "Escribe f(x), el intervalo [a, b] y el grado n.",
+        r"\sum_{k=0}^{n} a_k \int_a^b x^{j+k}\,dx = \int_a^b x^{j} f(x)\,dx", (_FX,),
+        (Campo("a", "Límite inferior a", "ej: 0"), Campo("b", "Límite superior b", "ej: 1"),
+         Campo("grado", "Grado n", "ej: 2", tipo="entero", ayuda="Entre 1 y 8.")),
+        titulo_tabla="Ecuaciones normales",
+        desc_tabla="Una fila por ecuación j: los coeficientes son integrales de potencias de x.",
+        **{k: v for k, v in _MC.items() if k not in ("titulo_tabla", "desc_tabla")}),
+    MetodoSpec(
+        "mc_combinacion", "Mínimos cuadrados: combinación lineal de funciones", APROXIMACION,
+        "Ajusta y ≈ a₁φ₁(x) + … + aₘφₘ(x) con funciones linealmente independientes resolviendo ZᵀZ·A = ZᵀY.",
+        "Escribe las funciones base φ separadas por comas (ej: 1, x, sin(x)), los xᵢ y los yᵢ.",
+        r"Z = [\varphi_j(x_i)], \qquad Z^{T} Z\,A = Z^{T} Y",
+        (Campo("phis", "Funciones base φ₁, φ₂, …", "Separadas por comas, ej: 1, x, x^2  o  1, cos(x), sin(x)", "φ",
+               "Funciones de x linealmente independientes. Una constante se escribe 1.", tipo="lista_funciones"),
+         _XS_MC, _YS_MC), (), **_MC),
+)
+METODOS.update({m.id: m for m in METODOS_PARCIAL3})
+
 # Métodos que aparecen en el menú pero todavía NO tienen lógica (se muestran "en desarrollo").
 # Cuando alguien termine uno: bórralo de esta lista y agrégale su MetodoSpec en METODOS (arriba).
 # (Son los de la Persona B.)
@@ -243,7 +378,7 @@ PROXIMAMENTE = {
     INTEGRACION: ["Regla de Simpson 1/3", "Integración de Romberg", "Cuadratura gaussiana",
                   "Integración doble: Simpson 1/3"],
 }
-CATEGORIAS = (PUNTO_FLOTANTE, RAICES, INTERPOLACION, DERIVADAS, INTEGRACION)   # Orden del menú.
+CATEGORIAS = (PUNTO_FLOTANTE, RAICES, INTERPOLACION, DERIVADAS, INTEGRACION, EDO, APROXIMACION)   # Orden del menú.
 
 
 def metodos_de(categoria: str) -> list[MetodoSpec]:

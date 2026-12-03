@@ -7,6 +7,7 @@ import streamlit as st
 from core.ejecutores import Resultado, indice_convergencia, residuo_absoluto
 from core.formato import txt_num, txt_sci
 from core.procedimiento import a_markdown, detalle_iteracion, etiqueta_paso
+from core.procedimiento_parcial3 import ecuacion_ajuste
 from registry import MetodoSpec
 from ui.compat import ancho_completo, contenedor
 from ui.plots import construir_figura, figura_animada, rango_auto
@@ -34,6 +35,9 @@ def kpis(res: Resultado, d: int) -> None:
             usadas.add(clave)
             with columna, contenedor(key):
                 st.metric(etiqueta, valor, help=ayuda)
+        ecuacion = ecuacion_ajuste(res, min(d, 6))
+        if ecuacion:   # En mínimos cuadrados la función ajustada no cabe en una tarjeta: va completa aquí abajo.
+            st.latex(ecuacion)
         return
     es_lista = isinstance(res.valor, (list, tuple))
     residuo = residuo_absoluto(res)

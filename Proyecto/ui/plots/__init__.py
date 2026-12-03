@@ -6,6 +6,7 @@ import numpy as np
 from .abiertos import figura_muller, figura_newton, figura_punto_fijo, figura_secante
 from .cerrados import figura_cerrado, graficar_metodo_cerrado
 from .directos import FIGURAS_DIRECTAS, rango_directo
+from .parcial3 import FIGURAS_PARCIAL3, rango_parcial3
 from .secuencias import figura_aitken, figura_deflacion
 
 # Aquí se registra la gráfica de cada método. Para uno nuevo: escribe su función en este paquete y agrega una línea.
@@ -19,6 +20,7 @@ _FIGURAS = {
     "deflacion": figura_deflacion,
     "muller": figura_muller,
     **FIGURAS_DIRECTAS,   # Punto flotante, interpolación, derivación e integración.
+    **FIGURAS_PARCIAL3,   # EDO y mínimos cuadrados (3er parcial).
 }
 
 
@@ -38,6 +40,8 @@ def rango_auto(res) -> tuple[float, float]:
     df, ctx = res.df, res.ctx
     if res.id in FIGURAS_DIRECTAS:
         return rango_directo(res)
+    if res.id in FIGURAS_PARCIAL3:
+        return rango_parcial3(res)
     if res.id in ("biseccion", "falsa_posicion"):
         a, b = ctx["a0"], ctx["b0"]
         pad = 0.25 * (b - a)

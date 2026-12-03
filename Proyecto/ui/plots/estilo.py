@@ -7,8 +7,8 @@ import plotly.graph_objects as go  # graph_objects son las "piezas" de Plotly (l
 from plotly.subplots import make_subplots  # make_subplots permite poner dos gráficas lado a lado en una sola figura.
 
 # Colores (mismos que .streamlit/config.toml y styles.css, para que todo se vea de la misma familia).
-SUPERFICIE = "#0F1620"   # Fondo del área de la gráfica.
-REJILLA = "#1F2B3B"      # Líneas de cuadrícula, bien discretas.
+SUPERFICIE = "#17211D"   # Fondo del área de la gráfica (pizarra).
+REJILLA = "#26352F"      # Líneas de cuadrícula, bien discretas.
 TEXTO = "#E8EDF4"        # Texto principal.
 GRIS = "#93A1B5"         # Ejes y series secundarias.
 CIAN = "#38BDF8"         # Curva f(x) y acciones.
@@ -46,7 +46,7 @@ def estilizar(fig, titulo: str | None = None, alto: int = 520, margen_b: int = 9
         font=dict(family="DM Sans, sans-serif", color=TEXTO, size=13),
         margin=dict(t=100, b=margen_b, l=55, r=20),
         legend=dict(orientation="h", y=-0.2, x=0),
-        hoverlabel=dict(bgcolor="#1A2330", font_color=TEXTO),
+        hoverlabel=dict(bgcolor="#22302B", font_color=TEXTO),
     )
     if titulo:
         fig.update_layout(title=dict(text=titulo, x=0, xanchor="left", font=dict(size=14, family="Sora, sans-serif")))

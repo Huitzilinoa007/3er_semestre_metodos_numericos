@@ -7,10 +7,15 @@ import html
 
 import numpy as np
 import streamlit as st
+import sympy as sp
 
 from core.parser import ErrorExpresion, compilar, es_lista, latex_de, parsear, parsear_lista
 from registry import MetodoSpec
 from ui.compat import contenedor
+
+# Variables que acepta cada tipo de campo de función (las EDO usan t y y; las de orden n, también y1, y2, …).
+_VARIABLES = {"funcion": ("x",), "funcion_xy": ("x", "y"), "funcion_ty": ("t", "y"), "funcion_t": ("t",),
+              "funcion_tyn": ("t", "y") + tuple(f"y{j}" for j in range(1, 9))}
 
 # Tolerancias posibles: 1e-1 ... 1e-12. Se usa un slider de potencias de 10 porque escribir 0.000001 a mano es propenso a errores.
 TOLERANCIAS = [float(f"1e-{k}") for k in range(1, 13)]
@@ -39,12 +44,23 @@ def _vista_previa(campo, texto):
             valores = parsear_lista(texto)
             st.latex(rf"\left[{', '.join(f'{v:g}' for v in valores)}\right] \quad ({len(valores)}\ \text{{valores}})")
             return None
-        variables = ("x", "y") if tipo == "funcion_xy" else ("x",)
+        if tipo == "lista_funciones":
+            # Varias funciones de x separadas por comas: se muestran todas como φ₁, φ₂, …
+            from core.ejecutores_parcial3 import separar_funciones
+            exprs = [parsear(p) for p in separar_funciones(texto)]
+            st.latex(r",\quad ".join(rf"\varphi_{{{j + 1}}}(x) = {latex_de(e)}" for j, e in enumerate(exprs)))
+            return None
+        variables = _VARIABLES.get(tipo, ("x",))
         expr = parsear(texto, variables=variables)
     except (ErrorExpresion, ValueError) as exc:
         _mensaje("msg-error", str(exc))
         return None
-    st.latex(f"{campo.simbolo or 'f'}({', '.join(variables)}) = {latex_de(expr)}")
+    if tipo == "funcion_tyn":
+        # y1, y2, … se muestran como y', y'', … (así se lee como la EDO original).
+        primas = {sp.Symbol(f"y{j}"): sp.Symbol("y" + "'" * j if j <= 3 else f"y^{{({j})}}") for j in range(1, 9)}
+        st.latex(rf"y^{{(n)}} = {latex_de(expr.subs(primas))}")
+        return expr
+    st.latex(f"{campo.simbolo or 'f'}({', '.join(v for v in variables if len(v) == 1)}) = {latex_de(expr)}")
     return expr
 
 
