@@ -311,6 +311,11 @@ from .ejecutores_parcial3 import EJECUTORES_PARCIAL3  # noqa: E402
 
 EJECUTORES.update(EJECUTORES_PARCIAL3)
 
+# Métodos de la Persona B (interpolación, Richardson, Romberg y cuadratura gaussiana), también en su propio archivo.
+from .ejecutores_persona_b import EJECUTORES_PERSONA_B  # noqa: E402
+
+EJECUTORES.update(EJECUTORES_PERSONA_B)
+
 
 def ejecutar(metodo: str, textos: dict, numeros: dict, tol: float, n_max: int) -> Resultado:
     # Punto único de entrada para la interfaz: así la app no necesita saber nada de cada método.

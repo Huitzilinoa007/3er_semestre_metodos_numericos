@@ -1,4 +1,4 @@
-# Integración numérica: regla del trapecio compuesta, Simpson 3/8 compuesta y cuadratura adaptativa (Simpson).
+# Integración numérica: trapecio, Simpson 1/3 y Simpson 3/8 compuestas, y cuadratura adaptativa (Simpson).
 import numpy as np
 import pandas as pd
 
@@ -9,6 +9,12 @@ def pesos_trapecio(n):
     return w
 
 
+def pesos_simpson13(n):
+    if n % 2:
+        raise ValueError(f"Simpson 1/3 necesita que n sea par (n = {n} no lo es). Prueba con n = {n + 1}.")
+    return np.array([1.0] + [4.0 if i % 2 else 2.0 for i in range(1, n)] + [1.0])
+
+
 def pesos_simpson38(n):
     if n % 3:
         raise ValueError(f"Simpson 3/8 necesita que n sea múltiplo de 3 (n = {n} no lo es). Prueba con n = {n + 3 - n % 3}.")
@@ -16,8 +22,12 @@ def pesos_simpson38(n):
     return w
 
 
+# Pesos y factor de cada regla compuesta:  ∫ ≈ factor·h·Σ pesoᵢ·f(xᵢ).
+REGLAS = {"trapecio": (pesos_trapecio, 1 / 2), "simpson13": (pesos_simpson13, 1 / 3), "simpson38": (pesos_simpson38, 3 / 8)}
+
+
 def regla_compuesta(f, a, b, n, regla):
-    """regla: "trapecio" o "simpson38". Devuelve (integral, tabla con una fila por nodo)."""
+    """regla: "trapecio", "simpson13" o "simpson38". Devuelve (integral, tabla con una fila por nodo)."""
     if n < 1:
         raise ValueError("El número de subintervalos n debe ser al menos 1.")
     h = (b - a) / n
@@ -26,8 +36,9 @@ def regla_compuesta(f, a, b, n, regla):
     if not np.all(np.isfinite(ys)):
         malos = xs[~np.isfinite(ys)]
         raise ValueError(f"f no está definida (o es infinita) en x = {malos[0]:g}; la regla necesita f en todos los nodos.")
-    w = pesos_trapecio(n) if regla == "trapecio" else pesos_simpson38(n)
-    factor = h / 2 if regla == "trapecio" else 3 * h / 8
+    pesos, k = REGLAS[regla]
+    w = pesos(n)
+    factor = k * h
     prod = w * ys
     df = pd.DataFrame({"i": np.arange(n + 1), "xᵢ": xs, "f(xᵢ)": ys, "peso": w.astype(int),
                        "peso·f(xᵢ)": prod, "suma acumulada": np.cumsum(prod)})
