@@ -1,6 +1,6 @@
-# Derivación numérica con fórmulas de 2 y de 5 puntos.
+# Derivación numérica con fórmulas de 2, 3 y 5 puntos.
 # Para ver el ORDEN del error se aplica la fórmula con h, h/2, h/4, …: si el error se divide entre 2 cada vez,
-# la fórmula es O(h); si se divide entre 16, es O(h⁴).
+# la fórmula es O(h); entre 4, O(h²); entre 16, O(h⁴).
 import numpy as np
 import pandas as pd
 
@@ -8,6 +8,8 @@ import pandas as pd
 FORMULAS = {
     "2_adelante": ((0, 1), (-1, 1), 1, 1),                                  # [f(x0+h) − f(x0)] / h
     "2_atras": ((-1, 0), (-1, 1), 1, 1),                                    # [f(x0) − f(x0−h)] / h
+    "3_centrada": ((-1, 1), (-1, 1), 2, 2),                                 # [f(x0+h) − f(x0−h)] / 2h
+    "3_extremo": ((0, 1, 2), (-3, 4, -1), 2, 2),                            # [−3f(x0) + 4f(x0+h) − f(x0+2h)] / 2h
     "5_centrada": ((-2, -1, 1, 2), (1, -8, 8, -1), 12, 4),                  # punto medio
     "5_extremo": ((0, 1, 2, 3, 4), (-25, 48, -36, 16, -3), 12, 4),          # punto extremo (progresiva)
 }

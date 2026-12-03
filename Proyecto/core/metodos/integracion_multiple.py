@@ -1,15 +1,14 @@
-# Integración doble  ∫_a^b ∫_{c(x)}^{d(x)} f(x, y) dy dx  con la regla del trapecio o Simpson 3/8 en cada dirección.
+# Integración doble  ∫_a^b ∫_{c(x)}^{d(x)} f(x, y) dy dx  con trapecio, Simpson 1/3 o Simpson 3/8 en cada dirección.
 # Primero, para cada nodo x_i se integra en y (integral interior J_i); luego se integran los J_i en x.
 import numpy as np
 import pandas as pd
 
-from .integracion import pesos_simpson38, pesos_trapecio
+from .integracion import REGLAS
 
 
 def _pesos(regla, n):
-    if regla == "trapecio":
-        return pesos_trapecio(n), 0.5
-    return pesos_simpson38(n), 3 / 8
+    pesos, factor = REGLAS[regla]
+    return pesos(n), factor
 
 
 def integral_doble(f, a, b, c, d, n, m, regla):

@@ -445,6 +445,132 @@ class TestParcial3(unittest.TestCase):
             parsear("x + y", variables=("t", "y"))
 
 
+# Casos de la Persona B: Burden, ejemplos de las secciones 3.1 a 3.5 y 4.1 a 4.8.
+_J0_X = "1, 1.3, 1.6, 1.9, 2.2"
+_J0_Y = "0.7651977, 0.6200860, 0.4554022, 0.2818186, 0.1103623"
+_NATURAL, _CONDICIONADO = "Natural (S'' = 0 en los extremos)", "Condicionada (S' dada en los extremos)"
+CASOS_B = [
+    ("lagrange", {"xs": "2, 2.75, 4", "ys": "1/x"}, {"x": 3}),
+    ("lagrange", {"xs": _J0_X, "ys": _J0_Y}, {"x": 1.5}),
+    ("diferencias_divididas", {"xs": _J0_X, "ys": _J0_Y}, {"x": 1.5}),
+    ("splines", {"xs": "0, 1, 2, 3", "ys": "exp(x)", "frontera": _NATURAL}, {"x": 1.5}),
+    ("splines", {"xs": "0, 1, 2, 3", "ys": "exp(x)", "frontera": _CONDICIONADO}, {}),
+    ("derivada_3p", {"f": "x*exp(x)", "formula": "Centrada (punto medio)"}, {"x0": 2, "h": 0.1, "pasos": 3}),
+    ("derivada_3p", {"f": "x*exp(x)", "formula": "Punto extremo"}, {"x0": 2, "h": 0.1, "pasos": 3}),
+    ("richardson", {"f": "x*exp(x)", "base": "Centrada de 3 puntos (error en h², h⁴, …)"}, {"x0": 2, "h": 0.2, "niveles": 3}),
+    ("richardson", {"f": "ln(x)", "base": "Hacia adelante (error en h, h², …)"}, {"x0": 1.8, "h": 0.1, "niveles": 4}),
+    ("simpson13", {"f": "exp(x)"}, {"a": 0, "b": 4, "n": 4}),
+    ("romberg", {"f": "sin(x)"}, {"a": 0, "b": np.pi, "n": 6}),
+    ("gauss", {"f": "exp(-x^2)"}, {"a": 1, "b": 1.5, "n": 3}),
+    ("doble_simpson13", {"f": "ln(x+2y)", "c": "1", "d": "1.5"}, {"a": 1.4, "b": 2, "n": 4, "m": 2}),
+    ("doble_simpson13", {"f": "exp(y/x)", "c": "x^3", "d": "x^2"}, {"a": 0.1, "b": 0.5, "n": 10, "m": 10}),
+]
+
+
+class TestPersonaB(unittest.TestCase):
+    def test_interpolacion_burden(self):
+        self.assertAlmostEqual(_ej(*CASOS_B[0]).valor, 29 / 88, places=12)            # Ejemplo 2 de 3.1: 0.32955.
+        self.assertAlmostEqual(_ej(*CASOS_B[1]).valor, 0.5118200, places=7)           # Mismo valor que Neville.
+        res = _ej(*CASOS_B[2])                                                        # Ejemplo 1 de 3.3.
+        np.testing.assert_allclose(np.diag(res.ctx["F"]), [0.7651977, -0.4837057, -0.1087339, 0.0658784, 0.0018251],
+                                   atol=1e-7)
+        self.assertAlmostEqual(res.valor, 0.5118200, places=7)
+        sin_x = _ej("diferencias_divididas", {"xs": _J0_X, "ys": _J0_Y}, {})          # x es opcional.
+        self.assertTrue(np.isnan(sin_x.valor))
+        # Un polinomio de grado ≤ n se reproduce exacto con Lagrange y con diferencias divididas.
+        for metodo in ("lagrange", "diferencias_divididas"):
+            res = _ej(metodo, {"xs": "-1, 0, 2, 3", "ys": "x^3 - 2x + 1"}, {"x": 1.5})
+            self.assertAlmostEqual(res.valor, 1.5 ** 3 - 2 * 1.5 + 1, places=12, msg=metodo)
+
+    def test_splines_burden(self):
+        res = _ej(*CASOS_B[3])                                                        # Ejemplo 2 de 3.5 (natural).
+        a, b, c, d = res.ctx["coefs"]
+        np.testing.assert_allclose(b[:3], [1.46600, 2.22285, 8.80977], atol=1e-5)
+        np.testing.assert_allclose(c, [0, 0.75685, 5.83007, 0], atol=1e-5)
+        np.testing.assert_allclose(d[:3], [0.25228, 1.69107, -1.94336], atol=1e-5)
+        self.assertAlmostEqual(res.ctx["integral"], 19.55229, places=5)
+        res = _ej(*CASOS_B[4])                                                        # Ejemplo 4 de 3.5 (condicionado).
+        a, b, c, d = res.ctx["coefs"]
+        np.testing.assert_allclose(b[:3], [1, 2.71016, 7.32652], atol=1e-5)
+        np.testing.assert_allclose(c[:3], [0.44468, 1.26548, 3.35087], atol=1e-5)
+        np.testing.assert_allclose(d[:3], [0.27360, 0.69513, 2.01909], atol=1e-5)
+        self.assertAlmostEqual(res.ctx["integral"], 19.05965, delta=1e-5)
+        # Con las pendientes escritas a mano da lo mismo que calculándolas de f(x).
+        a_mano = _ej("splines", {"xs": "0, 1, 2, 3", "ys": "1, 2.7182818, 7.3890561, 20.085537", "frontera": _CONDICIONADO},
+                     {"fp0": 1, "fpn": 20.085537})
+        np.testing.assert_allclose(a_mano.ctx["coefs"][1][:3], b[:3], atol=1e-5)
+        # Una cúbica se reproduce exacta con el condicionado (las pendientes en los extremos son las correctas).
+        res = _ej("splines", {"xs": "0, 0.5, 1.5, 2", "ys": "x^3 - x", "frontera": _CONDICIONADO}, {"x": 1.2})
+        self.assertAlmostEqual(res.valor, 1.2 ** 3 - 1.2, places=12)
+
+    def test_derivacion_y_richardson_burden(self):
+        self.assertAlmostEqual(_ej("derivada_3p", CASOS_B[5][1], {**CASOS_B[5][2], "pasos": 1}).valor, 22.228790, places=5)
+        self.assertAlmostEqual(_ej("derivada_3p", CASOS_B[6][1], {**CASOS_B[6][2], "pasos": 1}).valor, 22.032310, delta=1e-5)
+        res = _ej("derivada_3p", {"f": "exp(x)", "formula": "Centrada (punto medio)"}, {"x0": 0, "h": 0.4, "pasos": 4})
+        self.assertAlmostEqual(res.df["razón"].iloc[-1], 4, delta=0.2)               # O(h²): razón ≈ 4.
+        res = _ej(*CASOS_B[7])                                                        # Ejemplo 1 de 4.2.
+        np.testing.assert_allclose(res.ctx["N"][:, 0], [22.414160, 22.228786, 22.182564], atol=1e-6)
+        np.testing.assert_allclose(np.diag(res.ctx["N"]), [22.414160, 22.166995, 22.167168], atol=1e-6)
+        self.assertLess(abs(res.valor - res.ctx["exacta"]), 1e-7)
+        res = _ej(*CASOS_B[8])                                                        # Hacia adelante: también mejora.
+        self.assertLess(abs(res.valor - 1 / 1.8), abs(res.ctx["N"][-1, 0] - 1 / 1.8) / 100)
+
+    def test_integracion_burden(self):
+        self.assertAlmostEqual(_ej(*CASOS_B[9]).valor, 53.86385, places=5)            # Simpson compuesto, 4.4.
+        self.assertAlmostEqual(_ej("simpson13", {"f": "x^3 - x"}, {"a": 0, "b": 2, "n": 2}).valor, 2.0, places=12)
+        res = _ej(*CASOS_B[10])                                                       # Tabla 4.10 (sección 4.5).
+        np.testing.assert_allclose(res.ctx["R"][:, 0], [0, 1.57079633, 1.89611890, 1.97423160, 1.99357034, 1.99839336],
+                                   atol=1e-8)
+        np.testing.assert_allclose(np.diag(res.ctx["R"])[1:4], [2.09439511, 1.99857073, 2.00000555], atol=1e-8)
+        self.assertAlmostEqual(res.valor, 2.0, places=8)
+        self.assertAlmostEqual(_ej("gauss", {"f": "exp(-x^2)"}, {"a": 1, "b": 1.5, "n": 2}).valor, 0.1094003, places=7)
+        self.assertAlmostEqual(_ej(*CASOS_B[11]).valor, 0.1093642, places=7)          # Ejemplo 3 de 4.7.
+        # Gauss con n puntos es exacto para polinomios de grado 2n − 1.
+        self.assertAlmostEqual(_ej("gauss", {"f": "x^5 - 3x^2 + 1"}, {"a": -1, "b": 2, "n": 3}).valor, 4.5, places=12)
+
+    def test_integral_doble_burden(self):
+        self.assertAlmostEqual(_ej(*CASOS_B[12]).valor, 0.4295524, places=7)          # Ejemplo 1 de 4.8.
+        self.assertAlmostEqual(_ej(*CASOS_B[13]).valor, 0.0333054, places=6)          # Ejemplo 3 de 4.8.
+
+    def test_errores_con_mensaje_claro(self):
+        casos = [("lagrange", {"xs": "1, 1, 2", "ys": "1, 2, 3"}, {"x": 1.5}, "distintos"),
+                 ("diferencias_divididas", {"xs": "1, 2, 3", "ys": "1, 2"}, {}, "misma cantidad"),
+                 ("splines", {"xs": "0, 1, 2", "ys": "1, 2, 0", "frontera": _CONDICIONADO}, {}, "f'(x₀)"),
+                 ("richardson", {"f": "x^2", "base": ""}, {"x0": 1, "h": 0, "niveles": 2}, "cero"),
+                 ("simpson13", {"f": "x"}, {"a": 0, "b": 1, "n": 3}, "par"),
+                 ("romberg", {"f": "1/x"}, {"a": 0, "b": 1, "n": 3}, "definida"),
+                 ("gauss", {"f": "x"}, {"a": 0, "b": 1, "n": 11}, "como máximo"),
+                 ("doble_simpson13", {"f": "x y", "c": "0", "d": "1"}, {"a": 0, "b": 1, "n": 2, "m": 3}, "par")]
+        for metodo, t, n, fragmento in casos:
+            with self.assertRaises(ValueError, msg=(metodo, t)) as ctx:
+                _ej(metodo, t, n)
+            self.assertIn(fragmento, str(ctx.exception), (metodo, t))
+
+    def test_procedimiento_tabla_y_grafica(self):
+        from ui.plots import construir_figura, rango_auto
+        for metodo, t, n in CASOS_B:
+            res = _ej(metodo, t, n)
+            for tipo, contenido in bloques(res, 6, [1, 2, 3]):
+                if tipo == "latex":
+                    self.assertTrue(all(_balanceado(p) for p in prefijos_latex(contenido)), (metodo, contenido))
+            plan = plan_llenado(res)
+            self.assertEqual(len(plan), res.df.size, metodo)
+            llenas = set()
+            for p in plan:
+                for fuente in p.fuentes:
+                    self.assertIn(fuente, llenas, f"{metodo}: {p.columna} usa {fuente} antes de llenarla")
+                llenas.add((p.fila, p.columna))
+            for k in range(1, res.n_filas + 1):
+                self.assertTrue(detalle_iteracion(res, k, 6), metodo)
+                construir_figura(res, k, rango_auto(res))
+            self.assertIn("$$", a_markdown(res))
+
+    def test_ya_no_queda_nada_en_desarrollo(self):
+        from registry import CATEGORIAS, PROXIMAMENTE, metodos_de
+        self.assertFalse(any(PROXIMAMENTE.values()))
+        self.assertEqual(sum(len(metodos_de(c)) for c in CATEGORIAS), 44)
+
+
 def _balanceado(s):
     # Revisa que las llaves y los \left/\right de un fragmento de LaTeX estén cerrados.
     nivel = 0

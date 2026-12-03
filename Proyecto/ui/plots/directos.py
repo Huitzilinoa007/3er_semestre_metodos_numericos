@@ -232,12 +232,14 @@ def figura_regla(res, k, rango):
                                      fillcolor="rgba(251,191,36,0.35)" if activo else "rgba(167,139,250,0.18)",
                                      showlegend=False, hoverinfo="skip"), row=1, col=1)
     else:
-        for g in range(0, len(xs) - 1, 3):
-            px, py = xs[g:g + 4], ys[g:g + 4]
-            coef = np.polyfit(px, py, 3)
+        # Simpson 1/3: una parábola por cada 2 subintervalos; Simpson 3/8: una cúbica por cada 3.
+        grupo = 2 if c["regla"] == "simpson13" else 3
+        for g in range(0, len(xs) - 1, grupo):
+            px, py = xs[g:g + grupo + 1], ys[g:g + grupo + 1]
+            coef = np.polyfit(px, py, grupo)
             tx = np.linspace(px[0], px[-1], 60)
             ty = np.polyval(coef, tx)
-            activo = g <= max(i_k - 1, 0) < g + 3
+            activo = g <= max(i_k - 1, 0) < g + grupo
             fig.add_trace(go.Scatter(x=np.concatenate([[px[0]], tx, [px[-1], px[0]]]), y=np.concatenate([[0], ty, [0, 0]]),
                                      fill="toself", mode="lines", line=dict(color=E.AMBAR if activo else E.VIOLETA, width=1),
                                      fillcolor="rgba(251,191,36,0.35)" if activo else "rgba(167,139,250,0.18)",
@@ -335,6 +337,9 @@ FIGURAS_DIRECTAS = {
     "adaptativa": figura_adaptativa,
     "doble_trapecio": figura_doble,
     "doble_simpson38": figura_doble,
+    "derivada_3p": figura_derivada,
+    "simpson13": figura_regla,
+    "doble_simpson13": figura_doble,
 }
 
 
@@ -343,6 +348,7 @@ def rango_directo(res):
         return _rango_nodos(res.ctx["xs"], [res.ctx.get("x")])
     if res.id.startswith("derivada"):
         return rango_derivada(res)
-    if res.id in ("trapecio", "simpson38", "adaptativa", "doble_trapecio", "doble_simpson38"):
+    if res.id in ("trapecio", "simpson13", "simpson38", "adaptativa",
+                  "doble_trapecio", "doble_simpson13", "doble_simpson38"):
         return rango_integral(res)
     return -5.0, 5.0

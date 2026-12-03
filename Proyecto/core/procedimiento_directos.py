@@ -263,6 +263,9 @@ def _conclusion_hermite(res, d):
 _FORMULA_DERIV = {
     "2_adelante": (r"f'(x_0) \approx \frac{f(x_0 + h) - f(x_0)}{h}", r"\text{error} = -\frac{h}{2} f''(\xi)"),
     "2_atras": (r"f'(x_0) \approx \frac{f(x_0) - f(x_0 - h)}{h}", r"\text{error} = \frac{h}{2} f''(\xi)"),
+    "3_centrada": (r"f'(x_0) \approx \frac{f(x_0 + h) - f(x_0 - h)}{2h}", r"\text{error} = -\frac{h^2}{6} f^{(3)}(\xi)"),
+    "3_extremo": (r"f'(x_0) \approx \frac{-3f(x_0) + 4f(x_0 + h) - f(x_0 + 2h)}{2h}",
+                  r"\text{error} = \frac{h^2}{3} f^{(3)}(\xi)"),
     "5_centrada": (r"f'(x_0) \approx \frac{f(x_0 - 2h) - 8f(x_0 - h) + 8f(x_0 + h) - f(x_0 + 2h)}{12h}",
                    r"\text{error} = \frac{h^4}{30} f^{(5)}(\xi)"),
     "5_extremo": (r"f'(x_0) \approx \frac{-25f(x_0) + 48f(x_0 + h) - 36f(x_0 + 2h) + 16f(x_0 + 3h) - 3f(x_0 + 4h)}{12h}",
@@ -272,11 +275,18 @@ _TEXTO_DERIV = {
     "2_adelante": "La fórmula de 2 puntos aproxima la derivada con la pendiente de la recta secante entre x₀ y x₀ + h "
                   "(hacia adelante). Su error es proporcional a h: O(h).",
     "2_atras": "La fórmula de 2 puntos hacia atrás usa la secante entre x₀ − h y x₀. Su error es proporcional a h: O(h).",
+    "3_centrada": "La fórmula de 3 puntos centrada (punto medio) usa la secante entre x₀ − h y x₀ + h. Su error es "
+                  "O(h²): al partir h a la mitad, el error baja unas 4 veces.",
+    "3_extremo": "La fórmula de 3 puntos de punto extremo usa x₀, x₀ + h y x₀ + 2h (sirve en el borde de una tabla; "
+                 "con h < 0 mira hacia atrás). Su error es O(h²).",
     "5_centrada": "La fórmula de 5 puntos centrada (punto medio) usa f en x₀ ± h y x₀ ± 2h. Su error es O(h⁴): "
                   "al partir h a la mitad, el error baja unas 16 veces.",
     "5_extremo": "La fórmula de 5 puntos de punto extremo usa x₀, x₀ + h, …, x₀ + 4h (sirve en el borde de una tabla; "
                  "con h < 0 mira hacia atrás). Su error es O(h⁴).",
 }
+
+
+_POTENCIA = {1: "", 2: "²", 4: "⁴"}
 
 
 def _plan_deriv(res, d):
@@ -341,16 +351,22 @@ def _conclusion_deriv(res, d):
         if len(razones):
             B.append(("texto", f"Cada vez que h se divide entre 2, el error se divide aproximadamente entre "
                                f"{razones.iloc[-1]:.2f}; la teoría dice {2 ** c['orden']} para una fórmula O(h"
-                               f"{'⁴' if c['orden'] == 4 else ''}). Si h es demasiado pequeño, el redondeo de la "
+                               f"{_POTENCIA[c['orden']]}). Si h es demasiado pequeño, el redondeo de la "
                                "computadora empieza a dominar y la razón deja de cumplirse."))
     if c["cota"] == c["cota"]:
-        orden_d = "f''" if c["orden_deriv"] == 2 else "f^{(5)}"
+        orden_d = {2: "f''", 3: "f^{(3)}", 5: "f^{(5)}"}[c["orden_deriv"]]
         B.append(("texto", "Cota teórica del error con el último h (máximo de la derivada en los puntos usados):"))
         B.append(("latex", rf"|\text{{error}}| \le {N(c['constante'], 4)}\,|h|^{{{c['orden']}}} \max|{orden_d}| = {N(c['cota'], d)}"))
     return B
 
 
-# ============================================================================= TRAPECIO Y SIMPSON 3/8
+# ============================================================================= TRAPECIO Y SIMPSON (1/3 Y 3/8)
+# Factor de cada regla: (LaTeX con h, número que multiplica a h, LaTeX con kᵢ para la integral interior en y).
+_FACTOR = {"trapecio": (r"\frac{h}{2}", 1 / 2, r"\frac{k_i}{2}"),
+           "simpson13": (r"\frac{h}{3}", 1 / 3, r"\frac{k_i}{3}"),
+           "simpson38": (r"\frac{3h}{8}", 3 / 8, r"\frac{3k_i}{8}")}
+
+
 def _plan_regla(res, d):
     if res.ctx["regla"] == "trapecio":
         return ("La regla del trapecio compuesta parte [a, b] en n subintervalos de ancho h y en cada uno reemplaza f por "
@@ -359,6 +375,13 @@ def _plan_regla(res, d):
                 [r"h = \frac{b - a}{n}, \qquad x_i = a + i\,h",
                  r"\int_a^b f(x)\,dx \approx \frac{h}{2}\left[f(x_0) + 2\sum_{i=1}^{n-1} f(x_i) + f(x_n)\right]",
                  r"\text{error} = -\frac{(b - a)\,h^2}{12} f''(\mu)"])
+    if res.ctx["regla"] == "simpson13":
+        return ("La regla de Simpson 1/3 compuesta agrupa los subintervalos de 2 en 2 (n debe ser par) y en cada grupo "
+                "reemplaza f por la parábola que pasa por sus 3 nodos. Los pesos son 1, 4, 2, 4, 2, …, 4, 1: los nodos "
+                "impares (centro de cada parábola) pesan 4 y los pares interiores (donde se unen dos parábolas) pesan 2.",
+                [r"h = \frac{b - a}{n}, \qquad x_i = a + i\,h",
+                 r"\int_a^b f(x)\,dx \approx \frac{h}{3}\left[f(x_0) + 4\sum_{i\ \text{impar}} f(x_i) + 2\sum_{i\ \text{par}} f(x_i) + f(x_n)\right]",
+                 r"\text{error} = -\frac{(b - a)\,h^4}{180} f^{(4)}(\mu)"])
     return ("La regla de Simpson 3/8 compuesta agrupa los subintervalos de 3 en 3 (n debe ser múltiplo de 3) y en cada "
             "grupo reemplaza f por la cúbica que pasa por sus 4 nodos. Los pesos son 1, 3, 3, 2, 3, 3, 2, …, 3, 3, 1.",
             [r"h = \frac{b - a}{n}, \qquad x_i = a + i\,h",
@@ -386,8 +409,8 @@ def _paso_regla(res, k, d):
 def _conclusion_regla(res, d):
     c = res.ctx
     suma = res.df["peso·f(xᵢ)"].sum()
-    factor = r"\frac{h}{2}" if c["regla"] == "trapecio" else r"\frac{3h}{8}"
-    factor_num = c["h"] / 2 if c["regla"] == "trapecio" else 3 * c["h"] / 8
+    factor, k, _ = _FACTOR[c["regla"]]
+    factor_num = k * c["h"]
     B = [("titulo", "Resultado"),
          ("latex", rf"\int_{{{N(c['a'], d)}}}^{{{N(c['b'], d)}}} f(x)\,dx \approx {factor}\sum w_i f(x_i) = "
                    rf"{N(factor_num, d)}\cdot{S(suma, d)} = {N(res.valor, d)}")]
@@ -395,7 +418,8 @@ def _conclusion_regla(res, d):
         B.append(("texto", "Comparación con un valor de referencia de alta precisión:"))
         B.append(("latex", rf"|I - I_{{\text{{aprox}}}}| = |{N(c['ref'], d)} - {S(res.valor, d)}| = {N(abs(c['ref'] - res.valor), d)}"))
     if c["cota"] == c["cota"]:
-        nombre, pot, den = ("f''", 2, 12) if c["regla"] == "trapecio" else ("f^{(4)}", 4, 80)
+        nombre, pot, den = {"trapecio": ("f''", 2, 12), "simpson13": ("f^{(4)}", 4, 180),
+                            "simpson38": ("f^{(4)}", 4, 80)}[c["regla"]]
         B.append(("latex", rf"\text{{cota}} = \frac{{(b-a)\,h^{pot}}}{{{den}}}\max|{nombre}| = {N(c['cota'], d)}"))
     return B
 
@@ -447,11 +471,11 @@ def _conclusion_adapt(res, d):
 
 # ============================================================================= INTEGRAL DOBLE
 def _plan_doble(res, d):
-    trap = res.ctx["regla"] == "trapecio"
-    nombre = "del trapecio" if trap else "de Simpson 3/8"
-    factor = r"\frac{h}{2}" if trap else r"\frac{3h}{8}"
-    factor_k = r"\frac{k_i}{2}" if trap else r"\frac{3k_i}{8}"
-    extra = "" if trap else " Por eso n y m deben ser múltiplos de 3."
+    regla = res.ctx["regla"]
+    nombre = {"trapecio": "del trapecio", "simpson13": "de Simpson 1/3", "simpson38": "de Simpson 3/8"}[regla]
+    factor, _, factor_k = _FACTOR[regla]
+    extra = {"trapecio": "", "simpson13": " Por eso n y m deben ser pares.",
+             "simpson38": " Por eso n y m deben ser múltiplos de 3."}[regla]
     return (f"La integral doble se resuelve como dos integrales simples, cada una con la regla {nombre}: para cada nodo "
             "xᵢ se integra en y entre c(xᵢ) y d(xᵢ) (integral interior Jᵢ); después se integran los Jᵢ en x." + extra,
             [r"\int_a^b \int_{c(x)}^{d(x)} f(x, y)\,dy\,dx",
@@ -471,7 +495,6 @@ def _paso_doble(res, k, d):
     r = res.df.iloc[k - 1]
     i = int(r["i"])
     det = c["detalle"][i]
-    trap = c["regla"] == "trapecio"
     L = [rf"x_{{{i}}} = {N(r['xᵢ'], d)}, \quad c(x_{{{i}}}) = {N(r['c(xᵢ)'], d)}, \quad d(x_{{{i}}}) = {N(r['d(xᵢ)'], d)}",
          rf"k_{{{i}}} = \frac{{{N(r['d(xᵢ)'], d)} - {S(r['c(xᵢ)'], d)}}}{{{c['m']}}} = {N(r['kᵢ'], d)}"]
     mostrar = len(det["ys"]) <= 7
@@ -481,7 +504,7 @@ def _paso_doble(res, k, d):
             L.append(rf"f(x_{{{i}}}, y_{{{i}{j}}}) = f({N(r['xᵢ'], d)},\ {N(y, d)}) = {N(fv, d)} \quad (w = {int(w)})")
         terminos.append(rf"{int(w)}\cdot{S(fv, d)}" if mostrar else "")
     suma = float(sum(det["w"] * det["f"]))
-    factor = r"\frac{k_i}{2}" if trap else r"\frac{3k_i}{8}"
+    factor = _FACTOR[c["regla"]][2]
     if mostrar:
         L.append(rf"J_{{{i}}} = {factor}\left[{' + '.join(terminos)}\right] = {N(r['Jᵢ'], d)}")
     else:
@@ -493,8 +516,8 @@ def _paso_doble(res, k, d):
 def _conclusion_doble(res, d):
     c = res.ctx
     suma = res.df["peso·Jᵢ"].sum()
-    trap = c["regla"] == "trapecio"
-    factor, fnum = (r"\frac{h}{2}", c["h"] / 2) if trap else (r"\frac{3h}{8}", 3 * c["h"] / 8)
+    factor, k, _ = _FACTOR[c["regla"]]
+    fnum = k * c["h"]
     B = [("titulo", "Resultado"),
          ("latex", rf"I \approx {factor}\sum_i w_i J_i = {N(fnum, d)}\cdot{S(suma, d)} = {N(res.valor, d)}")]
     if c["ref"] == c["ref"]:
@@ -517,13 +540,20 @@ METODOS = {
     "adaptativa": (_plan_adapt, _datos_adapt, _paso_adapt, _conclusion_adapt, "Subintervalos revisados"),
     "doble_trapecio": (_plan_doble, _datos_doble, _paso_doble, _conclusion_doble, "Integrales interiores (una por nodo xᵢ)"),
     "doble_simpson38": (_plan_doble, _datos_doble, _paso_doble, _conclusion_doble, "Integrales interiores (una por nodo xᵢ)"),
+    # Persona B: misma estructura que sus parientes de la Persona A.
+    "derivada_3p": (_plan_deriv, _datos_deriv, _paso_deriv, _conclusion_deriv, "Aplicación con cada h"),
+    "simpson13": (_plan_regla, _datos_regla, _paso_regla, _conclusion_regla, "Nodos"),
+    "doble_simpson13": (_plan_doble, _datos_doble, _paso_doble, _conclusion_doble, "Integrales interiores (una por nodo xᵢ)"),
 }
 
 
 def etiqueta_paso_directo(res, k: int, final: bool = False) -> str:
     nombre = res.ctx.get("nombre_paso", "Paso")
     from .procedimiento_parcial3 import INDICE_DESDE_CERO
-    if res.id in ("neville", "hermite", "trapecio", "simpson38", "doble_trapecio", "doble_simpson38") \
+    if res.ctx.get("letra_indice"):   # Persona B: cada método dice con qué letra numera sus filas y desde dónde.
+        texto = f"{nombre} {res.ctx['letra_indice']} = {k - 1 + res.ctx.get('base_indice', 0)}"
+    elif res.id in ("neville", "hermite", "trapecio", "simpson13", "simpson38", "doble_trapecio", "doble_simpson13",
+                    "doble_simpson38") \
             or res.id in INDICE_DESDE_CERO:
         texto = f"{nombre} i = {k - 1}"
     else:

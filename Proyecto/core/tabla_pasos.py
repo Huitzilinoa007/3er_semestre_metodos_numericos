@@ -516,3 +516,115 @@ PLANES.update({
     "mc_combinacion": (_ORDEN_MC, _reglas_mc_puntos),
     "mc_continua": (["j"] + [f"coef. de a_{k}" for k in range(9)] + ["∫ xʲ f(x) dx", "aⱼ"], _reglas_mc_continua),
 })
+
+
+# ----------------------------------------------------------------------------- métodos de la Persona B
+def _reglas_lagrange(i, res):
+    p = i - 1
+    return {"k": _r([], "índice del nodo"), "xₖ": _r([], "dato: nodo xₖ"), "f(xₖ)": _r([], "dato: f(xₖ)"),
+            "Lₖ(x)": _r([(i, "xₖ")], "Lₖ(x) = Π (x − xⱼ) / (xₖ − xⱼ), con j ≠ k"),
+            "f(xₖ)·Lₖ(x)": _r([(i, "f(xₖ)"), (i, "Lₖ(x)")], "f(xₖ) × Lₖ(x)"),
+            "suma acumulada": _r([(p, "suma acumulada"), (i, "f(xₖ)·Lₖ(x)")], "suma anterior + f(xₖ)·Lₖ(x)") if i
+            else _r([(i, "f(xₖ)·Lₖ(x)")], "la suma empieza con el primer término")}
+
+
+def _reglas_dd(i, res):
+    reglas = {"i": _r([], "índice del nodo"), "xᵢ": _r([], "dato: nodo xᵢ"), "F_0": _r([], "Fᵢ,₀ = f(xᵢ) (dato)")}
+    for j in range(1, 30):
+        if j <= i:
+            reglas[f"F_{j}"] = _r([(i, f"F_{j - 1}"), (i - 1, f"F_{j - 1}"), (i, "xᵢ"), (i - j, "xᵢ")],
+                                 f"F{i},{j} = (F{i},{j - 1} − F{i - 1},{j - 1}) / (x{i} − x{i - j})")
+        else:
+            reglas[f"F_{j}"] = _r([], "no existe (arriba de la diagonal)")
+    return reglas
+
+
+def _reglas_spline(i, res):
+    p = i - 1
+    n = len(res.df) - 1
+    natural = res.ctx["natural"]
+    R = {"i": _r([], "índice del nodo"), "xᵢ": _r([], "dato: nodo xᵢ"), "aᵢ": _r([], "aᵢ = f(xᵢ) (dato)"),
+         "hᵢ": _r([(i, "xᵢ")], "hᵢ = xᵢ₊₁ − xᵢ") if i < n else _r([], "no hay tramo después del último nodo")}
+    if 0 < i < n:
+        R["αᵢ"] = _r([(i, "hᵢ"), (p, "hᵢ"), (i, "aᵢ"), (p, "aᵢ")], "αᵢ = 3(aᵢ₊₁ − aᵢ)/hᵢ − 3(aᵢ − aᵢ₋₁)/hᵢ₋₁")
+        R["lᵢ"] = _r([(p, "hᵢ"), (p, "μᵢ")], "lᵢ = 2(xᵢ₊₁ − xᵢ₋₁) − hᵢ₋₁·μᵢ₋₁")
+        R["μᵢ"] = _r([(i, "hᵢ"), (i, "lᵢ")], "μᵢ = hᵢ / lᵢ")
+        R["zᵢ"] = _r([(i, "αᵢ"), (p, "hᵢ"), (p, "zᵢ"), (i, "lᵢ")], "zᵢ = (αᵢ − hᵢ₋₁·zᵢ₋₁) / lᵢ")
+    elif natural:
+        R["αᵢ"] = _r([], "no se usa en la frontera natural")
+        R["lᵢ"], R["μᵢ"] = _r([], "frontera natural: l = 1"), _r([], "frontera natural: μ₀ = 0")
+        R["zᵢ"] = _r([], "frontera natural: z = 0")
+    elif i == 0:
+        R["αᵢ"] = _r([(i, "hᵢ"), (i, "aᵢ")], "α₀ = 3(a₁ − a₀)/h₀ − 3f'(x₀)")
+        R["lᵢ"], R["μᵢ"] = _r([(i, "hᵢ")], "l₀ = 2h₀"), _r([], "μ₀ = 1/2")
+        R["zᵢ"] = _r([(i, "αᵢ"), (i, "lᵢ")], "z₀ = α₀ / l₀")
+    else:
+        R["αᵢ"] = _r([(i, "aᵢ"), (p, "aᵢ"), (p, "hᵢ")], "αₙ = 3f'(xₙ) − 3(aₙ − aₙ₋₁)/hₙ₋₁")
+        R["lᵢ"], R["μᵢ"] = _r([(p, "hᵢ"), (p, "μᵢ")], "lₙ = hₙ₋₁(2 − μₙ₋₁)"), _r([], "no se usa en el último nodo")
+        R["zᵢ"] = _r([(i, "αᵢ"), (p, "hᵢ"), (p, "zᵢ"), (i, "lᵢ")], "zₙ = (αₙ − hₙ₋₁·zₙ₋₁) / lₙ")
+    if i < n:
+        # Sustitución hacia atrás: cᵢ también usa cᵢ₊₁ (la fila de abajo, que se calcula primero en el papel).
+        R["cᵢ"] = _r([(i, "zᵢ"), (i, "μᵢ")], "cᵢ = zᵢ − μᵢ·cᵢ₊₁ (de abajo hacia arriba)")
+        R["bᵢ"] = _r([(i, "aᵢ"), (i, "hᵢ"), (i, "cᵢ")], "bᵢ = (aᵢ₊₁ − aᵢ)/hᵢ − hᵢ(cᵢ₊₁ + 2cᵢ)/3")
+        R["dᵢ"] = _r([(i, "cᵢ"), (i, "hᵢ")], "dᵢ = (cᵢ₊₁ − cᵢ) / (3hᵢ)")
+    else:
+        R["cᵢ"] = _r([(i, "zᵢ")], "cₙ = zₙ (punto de partida de la sustitución hacia atrás)")
+        R["bᵢ"] = R["dᵢ"] = _r([], "no hay tramo después del último nodo")
+    return R
+
+
+def _reglas_richardson(i, res):
+    fcols = [c for c in res.df.columns if str(c).startswith("f(")]
+    reglas = {"i": _r([], "número de fila"),
+              "h": _r([(i - 1, "h")], "h = h anterior / 2") if i else _r([], "dato: h inicial"),
+              "N_1": _r([(i, "h")] + [(i, c) for c in fcols], "N₁: se aplica la fórmula base con este h")}
+    for c in fcols:
+        reglas[c] = _r([(i, "h")], f"se evalúa {c} con este h")
+    r = res.ctx["r"]
+    for j in range(1, 30):
+        if j <= i:
+            reglas[f"N_{j + 1}"] = _r([(i, f"N_{j}"), (i - 1, f"N_{j}")],
+                                     f"N{j + 1} = N{j}(h/2) + [N{j}(h/2) − N{j}(h)] / {r ** j - 1}")
+        else:
+            reglas[f"N_{j + 1}"] = _r([], "no existe (arriba de la diagonal)")
+    return reglas
+
+
+def _reglas_romberg(i, res):
+    reglas = {"k": _r([], "número de fila"),
+              "h": _r([(i - 1, "h")], "hₖ = hₖ₋₁ / 2") if i else _r([], "h₁ = b − a"),
+              "Σ f(nuevos)": _r([(i, "h")], "f en los puntos medios nuevos, sumada") if i
+              else _r([(i, "h")], "f(a) + f(b)"),
+              "R_1": _r([(i - 1, "R_1"), (i - 1, "h"), (i, "Σ f(nuevos)")], "Rₖ,₁ = ½[Rₖ₋₁,₁ + hₖ₋₁·Σ f(nuevos)]") if i
+              else _r([(i, "h"), (i, "Σ f(nuevos)")], "R₁,₁ = h₁/2·[f(a) + f(b)]")}
+    for j in range(1, 30):
+        if j <= i:
+            reglas[f"R_{j + 1}"] = _r([(i, f"R_{j}"), (i - 1, f"R_{j}")],
+                                     f"R{i + 1},{j + 1} = R{i + 1},{j} + (R{i + 1},{j} − R{i},{j}) / {4 ** j - 1}")
+        else:
+            reglas[f"R_{j + 1}"] = _r([], "no existe (arriba de la diagonal)")
+    return reglas
+
+
+def _reglas_gauss(i, res):
+    p = i - 1
+    return {"i": _r([], "número de nodo"), "tᵢ": _r([], "raíz del polinomio de Legendre Pₙ (tabla)"),
+            "cᵢ": _r([], "coeficiente de Gauss-Legendre (tabla)"),
+            "xᵢ": _r([(i, "tᵢ")], "xᵢ = [(b − a)tᵢ + (b + a)] / 2"),
+            "f(xᵢ)": _r([(i, "xᵢ")], "se evalúa f en xᵢ"),
+            "cᵢ·f(xᵢ)": _r([(i, "cᵢ"), (i, "f(xᵢ)")], "cᵢ × f(xᵢ)"),
+            "suma acumulada": _r([(p, "suma acumulada"), (i, "cᵢ·f(xᵢ)")], "suma anterior + cᵢ·f(xᵢ)") if i
+            else _r([(i, "cᵢ·f(xᵢ)")], "la suma empieza con el primer término")}
+
+
+PLANES.update({
+    "lagrange": (["k", "xₖ", "f(xₖ)", "Lₖ(x)", "f(xₖ)·Lₖ(x)", "suma acumulada"], _reglas_lagrange),
+    "diferencias_divididas": (["i", "xᵢ"] + [f"F_{j}" for j in range(30)], _reglas_dd),
+    "splines": (["i", "xᵢ", "aᵢ", "hᵢ", "αᵢ", "lᵢ", "μᵢ", "zᵢ", "cᵢ", "bᵢ", "dᵢ"], _reglas_spline),
+    "derivada_3p": (_ORDEN_DERIV, _reglas_derivada),
+    "richardson": (["i", "h", "f(x₀−h)", "f(x₀)", "f(x₀+h)"] + [f"N_{j}" for j in range(1, 31)], _reglas_richardson),
+    "simpson13": (_ORDEN_REGLA, _reglas_regla),
+    "romberg": (["k", "h", "Σ f(nuevos)"] + [f"R_{j}" for j in range(1, 31)], _reglas_romberg),
+    "gauss": (["i", "tᵢ", "cᵢ", "xᵢ", "f(xᵢ)", "cᵢ·f(xᵢ)", "suma acumulada"], _reglas_gauss),
+    "doble_simpson13": (_ORDEN_DOBLE, _reglas_doble),
+})

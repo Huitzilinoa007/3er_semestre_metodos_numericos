@@ -10,23 +10,22 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Pruebas de la lógica (no necesitan Streamlit): `python -m unittest discover -s tests -v` (45 pruebas)
+Pruebas de la lógica (no necesitan Streamlit): `python -m unittest discover -s tests -v` (53 pruebas)
 
 ## Qué hay hoy
 
 - **Errores y Punto Flotante:** Punto flotante IEEE 754 (simple y doble), en ambos sentidos: de decimal a bits y de bits/hexadecimal a decimal.
 - **Raíces de Ecuaciones:** Bisección, Regla Falsa, Newton-Raphson, Secante, Punto Fijo, Aitken, Deflación y Müller.
-- **Interpolación:** Neville y Hermite.
-- **Derivadas Numéricas:** Derivación por 2 puntos y por 5 puntos (centrada y de extremo).
-- **Integración Numérica:** Trapecio, Simpson 3/8, Cuadratura adaptativa, Integración doble por trapecio y por Simpson 3/8.
+- **Interpolación:** Lagrange, Neville, Diferencias divididas (forma de Newton), Hermite y Splines cúbicos
+  (frontera natural y condicionada).
+- **Derivadas Numéricas:** Derivación por 2, 3 y 5 puntos (centrada y de extremo) y Extrapolación de Richardson.
+- **Integración Numérica:** Trapecio, Simpson 1/3, Simpson 3/8, Romberg, Cuadratura adaptativa, Cuadratura gaussiana
+  (Gauss-Legendre) e Integración doble por trapecio, Simpson 1/3 y Simpson 3/8.
 - **EDO (3er parcial):** Euler, Taylor de orden n, Runge-Kutta 2 (Heun, punto medio, Ralston), 3 (Kutta, Heun) y 4,
   Runge-Kutta-Fehlberg (RKF45), Adams-Bashforth de 2, 3 y 4 pasos, Adams-Moulton de 2 y 3 pasos y la reducción de una
   EDO de orden n a un sistema de primer orden.
 - **Aproximación (3er parcial):** mínimos cuadrados lineal y polinomial (discretos), exponencial y potencial por
   linealización, polinomial continua y combinación lineal de funciones (ZᵀZ·A = ZᵀY).
-- **En desarrollo (Persona B, solo aparecen en el menú):** Lagrange, Diferencias divididas, Splines cúbicos,
-  Derivación por 3 puntos, Extrapolación de Richardson, Simpson 1/3, Romberg, Cuadratura gaussiana e
-  Integración doble por Simpson 1/3.
 - Los campos empiezan **vacíos**; al abrir no se calcula nada ni aparece ningún error.
 
 ### Métodos "directos" (Persona A)
@@ -45,8 +44,36 @@ Los métodos que no son de raíces no iteran hasta una tolerancia: su tabla tien
 
 `registry.py` ahora admite campos de tipo `lista` (nodos separados por comas), `lista_o_funcion` (valores o una
 función de x), `funcion_xy` (f(x, y)), `numero` y `entero`, campos `opcional`, selectores (`Opcion`) y qué controles
-comunes mostrar (`controles=("tol", "nmax")` o ninguno). Para los métodos de la Persona B conviene copiar el
-`MetodoSpec` del método más parecido (por ejemplo Simpson 3/8 para Simpson 1/3, o Neville para Lagrange).
+comunes mostrar (`controles=("tol", "nmax")` o ninguno).
+
+### Métodos de la Persona B
+
+Siguen el mismo esquema que los de la Persona A. Derivación por 3 puntos, Simpson 1/3 y la integral doble por
+Simpson 1/3 reutilizan sus ejecutores, procedimientos y gráficas (solo cambian la fórmula y los pesos); el resto vive
+en sus propios archivos:
+
+| Pieza | Archivo |
+|---|---|
+| Lógica | `core/metodos/lagrange.py`, `diferencias_divididas.py`, `splines.py`, `richardson.py`, `romberg.py`, `cuadratura_gaussiana.py` (y los pesos de Simpson 1/3 en `integracion.py`) |
+| Ejecutores | `core/ejecutores_persona_b.py` |
+| Procedimiento paso a paso | `core/procedimiento_persona_b.py` |
+| Plan de la tabla animada | final de `core/tabla_pasos.py` |
+| Gráficas | `ui/plots/persona_b.py` |
+| Campos y textos | `METODOS_PERSONA_B` en `registry.py` |
+
+- **Lagrange y diferencias divididas:** los valores se dan como lista o como función de x. Lagrange muestra cada
+  Lₖ(x) sustituido, el polinomio desarrollado y, si se dio f(x), el error real y la cota teórica. En diferencias
+  divididas el punto x es opcional; los coeficientes de la forma de Newton son la diagonal de la tabla.
+- **Splines cúbicos:** algoritmos 3.4 (natural) y 3.5 (condicionado) de Burden. En el condicionado, f'(x₀) y f'(xₙ)
+  se escriben o se calculan solas si se dio f(x). La tabla muestra l, μ, z (eliminación) y c, b, d (sustitución
+  hacia atrás); la gráfica resalta cada tramo y muestra S''(x).
+- **Richardson:** fórmula base centrada de 3 puntos (el orden sube de 2 en 2) o hacia adelante (de 1 en 1).
+- **Romberg:** el trapecio con 1, 2, 4, … subintervalos reutiliza las evaluaciones anteriores; la gráfica compara
+  el error de la primera columna con el de la diagonal.
+- **Cuadratura gaussiana:** Gauss-Legendre con 1 a 10 puntos; la gráfica muestra los nodos con su peso como área y
+  el polinomio de Legendre con sus raíces.
+- El menú sigue el orden del libro (por ejemplo, Lagrange, Neville, Diferencias divididas, Hermite, Splines).
+- Los resultados coinciden con los ejemplos de Burden (secciones 3.1 a 3.5 y 4.1 a 4.8); están en `TestPersonaB`.
 
 ### Métodos del 3er parcial (EDO y mínimos cuadrados)
 
@@ -129,11 +156,10 @@ Ejemplo: pasar **Trapecio** de "en desarrollo" a método real.
 6. **Gráfica:** escribe `figura_<metodo>(res, k, rango)` en `ui/plots/`, regístrala en `_FIGURAS` y agrega su caso en `rango_auto`.
 7. Corre `python -m unittest discover -s tests -v` y agrega tu caso a la lista `CASOS` de `tests/test_core.py`.
 
-### Para Neville (y otras tablas triangulares)
+### Para tablas triangulares (Neville, diferencias divididas, Richardson, Romberg)
 
-Neville es de **interpolación**, por eso hoy solo está en el menú como "en desarrollo". Su tabla es triangular
-(una "escalerita" hacia la derecha): usa el mismo plan de `tabla_pasos.py` marcando en cada celda `P_{i,j}` las dos celdas
-de la columna anterior de las que sale. Las celdas que no existen en el triángulo se dejan como `NaN`.
+Su tabla es una "escalerita" hacia la derecha: en `tabla_pasos.py` cada celda de la columna j marca como fuentes las
+dos celdas de la columna anterior de las que sale. Las celdas que no existen en el triángulo se dejan como `NaN`.
 
 ## Trabajar en equipo sin pisarse
 

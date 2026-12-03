@@ -368,16 +368,107 @@ METODOS_PARCIAL3 = (
 )
 METODOS.update({m.id: m for m in METODOS_PARCIAL3})
 
+# ---------------------------------------------------------------------------------------------- Persona B
+# Interpolación (Lagrange, diferencias divididas, splines), derivación (3 puntos, Richardson) e integración
+# (Simpson 1/3, Romberg, cuadratura gaussiana y doble Simpson 1/3).
+_X_OPC = Campo("x", "Evaluar en x (opcional)", "ej: 1.5", opcional=True)
+_N2 = Campo("n", "Subintervalos n (par)", "ej: 6", tipo="entero", ayuda="Simpson 1/3 necesita n = 2, 4, 6, …")
+
+METODOS_PERSONA_B = (
+    MetodoSpec(
+        "lagrange", "Lagrange", INTERPOLACION,
+        "Polinomio interpolante escrito como suma de f(xₖ)·Lₖ(x); cada Lₖ vale 1 en su nodo y 0 en los demás.",
+        "Escribe los nodos, sus valores (o una función) y el punto x donde quieres evaluar.",
+        r"P(x) = \sum_{k=0}^{n} f(x_k)\,L_{n,k}(x), \qquad L_{n,k}(x) = \prod_{i \ne k} \dfrac{x - x_i}{x_k - x_i}",
+        (_XS, _YS), (Campo("x", "Evaluar en x", "ej: 3"),), titulo_tabla="Términos de Lagrange",
+        desc_tabla="Una fila por nodo: se calcula Lₖ(x), se multiplica por f(xₖ) y se va sumando.", **_DIRECTO),
+    MetodoSpec(
+        "diferencias_divididas", "Diferencias divididas", INTERPOLACION,
+        "Forma de Newton del polinomio interpolante: sus coeficientes son la diagonal de una tabla de diferencias divididas.",
+        "Escribe los nodos y sus valores (o una función). El punto x es opcional: si lo das, se evalúa P(x).",
+        r"P_n(x) = F_{0,0} + \sum_{k=1}^{n} F_{k,k}\,(x - x_0)(x - x_1)\cdots(x - x_{k-1})",
+        (_XS, _YS), (_X_OPC,), titulo_tabla="Tabla de diferencias divididas", **_DIRECTO),
+    MetodoSpec(
+        "splines", "Splines cúbicos", INTERPOLACION,
+        "Una cúbica por subintervalo, pegadas para que S, S' y S'' sean continuas; frontera natural o condicionada.",
+        "Escribe los nodos y sus valores (o una función) y elige la frontera. El punto x es opcional.",
+        r"S_j(x) = a_j + b_j(x - x_j) + c_j(x - x_j)^2 + d_j(x - x_j)^3, \qquad x_j \le x \le x_{j+1}",
+        (_XS, _YS),
+        (_X_OPC,
+         Campo("fp0", "f'(x₀) (solo condicionado)", "ej: 1", opcional=True,
+               ayuda="Pendiente en el primer nodo. Si la dejas vacía y diste f(x), se calcula sola."),
+         Campo("fpn", "f'(xₙ) (solo condicionado)", "ej: 20.0855", opcional=True,
+               ayuda="Pendiente en el último nodo. Si la dejas vacía y diste f(x), se calcula sola.")),
+        campos_opcion=(Opcion("frontera", "Frontera", ("Natural (S'' = 0 en los extremos)",
+                                                       "Condicionada (S' dada en los extremos)")),),
+        titulo_tabla="Sistema tridiagonal y coeficientes",
+        desc_tabla="Hacia abajo se llenan l, μ y z (eliminación); c, b y d salen de abajo hacia arriba "
+                   "(sustitución hacia atrás).", **_DIRECTO),
+    MetodoSpec(
+        "derivada_3p", "Derivación por 3 puntos", DERIVADAS,
+        "Fórmulas de 3 puntos (centrada o de extremo) con error O(h²).",
+        "Escribe f(x), el punto x₀, el paso h y cuántas veces quieres partir h a la mitad.",
+        r"f'(x_0) \approx \dfrac{f(x_0 + h) - f(x_0 - h)}{2h}",
+        (_FX,), (Campo("x0", "Punto x₀", "ej: 2"), Campo("h", "Paso h", "ej: 0.1"), _PASOS_H),
+        campos_opcion=(Opcion("formula", "Fórmula", ("Centrada (punto medio)", "Punto extremo")),),
+        titulo_tabla="Tabla de aproximaciones", **_DIRECTO),
+    MetodoSpec(
+        "richardson", "Extrapolación de Richardson", DERIVADAS,
+        "Combina la misma fórmula con h, h/2, h/4, … para cancelar los primeros términos del error y subir el orden.",
+        "Escribe f(x), el punto x₀, el paso h inicial y cuántos niveles de extrapolación quieres.",
+        r"N_j(h) = N_{j-1}\!\left(\tfrac{h}{2}\right) + \dfrac{N_{j-1}(h/2) - N_{j-1}(h)}{4^{j-1} - 1}",
+        (_FX,), (Campo("x0", "Punto x₀", "ej: 2"), Campo("h", "Paso h inicial", "ej: 0.2"),
+                 Campo("niveles", "Niveles n", "ej: 3", tipo="entero", ayuda="Columnas de la tabla (entre 1 y 10).")),
+        campos_opcion=(Opcion("base", "Fórmula base", ("Centrada de 3 puntos (error en h², h⁴, …)",
+                                                       "Hacia adelante (error en h, h², …)")),),
+        titulo_tabla="Tabla de Richardson",
+        desc_tabla="La primera columna aplica la fórmula con h, h/2, h/4, …; cada columna nueva combina dos celdas "
+                   "de la anterior.", **_DIRECTO),
+    MetodoSpec(
+        "simpson13", "Regla de Simpson 1/3", INTEGRACION,
+        "Simpson 1/3 compuesta: reemplaza f por parábolas en grupos de 2 subintervalos.",
+        "Escribe f(x), los límites a y b y un número de subintervalos n par.",
+        r"\int_a^b f(x)\,dx \approx \dfrac{h}{3}\left[f_0 + 4f_1 + 2f_2 + 4f_3 + \cdots + 4f_{n-1} + f_n\right]",
+        (_FINT,), (_A, _B, _N2), titulo_tabla="Tabla de nodos", **_DIRECTO),
+    MetodoSpec(
+        "romberg", "Integración de Romberg", INTEGRACION,
+        "Trapecio con 1, 2, 4, 8, … subintervalos y extrapolación de Richardson sobre esos valores.",
+        "Escribe f(x), los límites a y b y el número de filas n de la tabla.",
+        r"R_{k,j} = R_{k,j-1} + \dfrac{R_{k,j-1} - R_{k-1,j-1}}{4^{j-1} - 1}",
+        (_FINT,), (_A, _B, Campo("n", "Filas n", "ej: 5", tipo="entero",
+                                 ayuda="La fila k usa el trapecio con 2ᵏ⁻¹ subintervalos (n entre 1 y 15).")),
+        titulo_tabla="Tabla de Romberg",
+        desc_tabla="R_k,1 es el trapecio con 2ᵏ⁻¹ subintervalos; cada columna nueva combina dos celdas de la anterior.",
+        **_DIRECTO),
+    MetodoSpec(
+        "gauss", "Cuadratura gaussiana", INTEGRACION,
+        "Gauss-Legendre: n nodos y coeficientes óptimos que integran exacto cualquier polinomio de grado ≤ 2n − 1.",
+        "Escribe f(x), los límites a y b y el número de puntos n (de 1 a 10).",
+        r"\int_a^b f(x)\,dx \approx \dfrac{b-a}{2}\sum_{i=1}^{n} c_i\, f\!\left(\dfrac{(b-a)\,t_i + (b+a)}{2}\right)",
+        (_FINT,), (_A, _B, Campo("n", "Puntos n", "ej: 3", tipo="entero", ayuda="Entre 1 y 10.")),
+        titulo_tabla="Nodos y coeficientes de Gauss-Legendre",
+        desc_tabla="Una fila por nodo: tᵢ y cᵢ son de la tabla de Legendre; xᵢ es tᵢ llevado a [a, b].", **_DIRECTO),
+    MetodoSpec(
+        "doble_simpson13", "Integración doble: Simpson 1/3", INTEGRACION,
+        "∫∫ f(x, y) dy dx sobre una región con límites c(x), d(x), aplicando Simpson 1/3 en x y en y.",
+        "Escribe f(x, y), los límites en x (a, b), los límites en y (c(x), d(x)) y n, m pares.",
+        r"\int_a^b \int_{c(x)}^{d(x)} f(x, y)\,dy\,dx",
+        _DOBLE_TEXTO, (_A, _B, Campo("n", "Subintervalos en x (n, par)", "ej: 4", tipo="entero"),
+                       Campo("m", "Subintervalos en y (m, par)", "ej: 2", tipo="entero")),
+        titulo_tabla="Integrales interiores por nodo xᵢ", **_DIRECTO),
+)
+METODOS.update({m.id: m for m in METODOS_PERSONA_B})
+
+# Orden del menú dentro de cada categoría (el mismo del libro de Burden).
+_ORDEN_MENU = ("lagrange", "neville", "diferencias_divididas", "hermite", "splines",
+               "derivada_2p", "derivada_3p", "derivada_5p", "richardson",
+               "trapecio", "simpson13", "simpson38", "romberg", "adaptativa", "gauss",
+               "doble_trapecio", "doble_simpson13", "doble_simpson38")
+METODOS = dict(sorted(METODOS.items(), key=lambda kv: _ORDEN_MENU.index(kv[0]) if kv[0] in _ORDEN_MENU else -1))
+
 # Métodos que aparecen en el menú pero todavía NO tienen lógica (se muestran "en desarrollo").
-# Cuando alguien termine uno: bórralo de esta lista y agrégale su MetodoSpec en METODOS (arriba).
-# (Son los de la Persona B.)
-PROXIMAMENTE = {
-    PUNTO_FLOTANTE: [],
-    INTERPOLACION: ["Lagrange", "Diferencias divididas", "Splines cúbicos"],
-    DERIVADAS: ["Derivación por 3 puntos", "Extrapolación de Richardson"],
-    INTEGRACION: ["Regla de Simpson 1/3", "Integración de Romberg", "Cuadratura gaussiana",
-                  "Integración doble: Simpson 1/3"],
-}
+# Hoy ya no queda ninguno. Para anunciar uno nuevo: {categoría: ["Nombre del método"]}.
+PROXIMAMENTE: dict[str, list[str]] = {}
 CATEGORIAS = (PUNTO_FLOTANTE, RAICES, INTERPOLACION, DERIVADAS, INTEGRACION, EDO, APROXIMACION)   # Orden del menú.
 
 

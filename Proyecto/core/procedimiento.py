@@ -14,8 +14,10 @@ from .parser import X, latex_de
 from .procedimiento_directos import METODOS as _DIRECTOS
 from .procedimiento_directos import bloques_directo, detalle_directo, etiqueta_paso_directo
 from .procedimiento_parcial3 import METODOS_PARCIAL3
+from .procedimiento_persona_b import METODOS_PERSONA_B
 
 _DIRECTOS.update(METODOS_PARCIAL3)   # EDO y mínimos cuadrados usan el mismo formato que los métodos directos.
+_DIRECTOS.update(METODOS_PERSONA_B)  # Igual los de la Persona B (interpolación, Richardson, Romberg, Gauss).
 
 CERRADOS = ("biseccion", "falsa_posicion")
 

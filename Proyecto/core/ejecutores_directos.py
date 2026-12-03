@@ -201,6 +201,8 @@ def _ej_hermite(t, n, tol, nmax):
 
 
 # ----------------------------------------------------------------------------- derivación
+_POTENCIA = {1: "", 2: "²", 4: "⁴"}   # Exponente del h en el orden del error, ya como superíndice.
+
 def _ej_derivacion(id_metodo):
     def ejecutor(t, n, tol, nmax):
         expr = parsear(t["f"])
@@ -213,7 +215,8 @@ def _ej_derivacion(id_metodo):
         if id_metodo == "derivada_2p":
             clave = "2_atras" if "atr" in opcion else "2_adelante"
         else:
-            clave = "5_extremo" if "extremo" in opcion else "5_centrada"
+            puntos = id_metodo[-2]   # "derivada_3p" -> "3", "derivada_5p" -> "5"
+            clave = f"{puntos}_extremo" if "extremo" in opcion else f"{puntos}_centrada"
         dexpr = derivada(expr)
         exacta = compilar(dexpr)(x0)
         exacta = exacta if np.isfinite(exacta) else None
@@ -229,14 +232,15 @@ def _ej_derivacion(id_metodo):
         desplaz = FORMULAS[clave][0]
         lo, hi = x0 + min(desplaz) * h_fin, x0 + max(desplaz) * h_fin
         M = _max_abs(dd, lo, hi)
-        constante = {"2_adelante": 1 / 2, "2_atras": 1 / 2, "5_centrada": 1 / 30, "5_extremo": 1 / 5}[clave]
+        constante = {"2_adelante": 1 / 2, "2_atras": 1 / 2, "3_centrada": 1 / 6, "3_extremo": 1 / 3,
+                     "5_centrada": 1 / 30, "5_extremo": 1 / 5}[clave]
         cota = constante * abs(h_fin) ** orden * M
         kpis = [_kpi_valor(f"f'({txt_num(x0, 4)}) ≈", txt_num(aprox, 8), f"Con h = {h_fin:g}"),
                 _kpi("Valor exacto", txt_num(exacta, 8) if exacta is not None else "—",
                      f"f'(x) = {sp.sstr(dexpr)} (derivada simbólica)"),
                 _kpi_error("Error real", txt_sci(abs(aprox - exacta)) if exacta is not None else "—",
                            f"Cota teórica: {cota:.3e}" if np.isfinite(cota) else None),
-                _kpi("Orden del error", f"O(h{'⁴' if orden == 4 else ''})",
+                _kpi("Orden del error", f"O(h{_POTENCIA[orden]})",
                      f"Al dividir h entre 2, el error se divide ≈ entre {2 ** orden}.", clave="kpi_estado_ok")]
         ctx = dict(expr=expr, f=f, dexpr=dexpr, latex=latex_de(expr), latex_d=latex_de(dexpr), x0=x0, h=h,
                    clave=clave, exacta=exacta, orden=orden, cota=cota, M=M, orden_deriv=orden_deriv,
@@ -257,10 +261,10 @@ def _ej_regla(id_metodo, regla):
         valor, df = regla_compuesta(f, a, b, m, regla)
         h = (b - a) / m
         ref = _integral_referencia(expr, a, b)
-        if regla == "trapecio":
-            dd, const, pot, nombre_d = sp.diff(expr, X, 2), 1 / 12, 2, "f''"
-        else:
-            dd, const, pot, nombre_d = sp.diff(expr, X, 4), 1 / 80, 4, "f⁽⁴⁾"
+        # Cota del error: const·(b − a)·h^pot·max|f^(pot)|  (trapecio 1/12, Simpson 1/3 1/180, Simpson 3/8 1/80).
+        const, pot, nombre_d = {"trapecio": (1 / 12, 2, "f''"), "simpson13": (1 / 180, 4, "f⁽⁴⁾"),
+                                "simpson38": (1 / 80, 4, "f⁽⁴⁾")}[regla]
+        dd = sp.diff(expr, X, pot)
         M = _max_abs(dd, a, b)
         cota = const * abs(b - a) * abs(h) ** pot * M
         kpis = [_kpi_valor("Integral aproximada", txt_num(valor, 8), f"n = {m}, h = {h:g}"),
@@ -347,6 +351,10 @@ EJECUTORES_DIRECTOS = {
     "adaptativa": _ej_adaptativa,
     "doble_trapecio": _ej_doble("doble_trapecio", "trapecio"),
     "doble_simpson38": _ej_doble("doble_simpson38", "simpson38"),
+    # Persona B: mismas reglas con otra fórmula (las demás viven en ejecutores_persona_b.py).
+    "derivada_3p": _ej_derivacion("derivada_3p"),
+    "simpson13": _ej_regla("simpson13", "simpson13"),
+    "doble_simpson13": _ej_doble("doble_simpson13", "simpson13"),
 }
 
 # Ids de los métodos directos (la interfaz los usa para mostrar sus propias tarjetas y textos).
