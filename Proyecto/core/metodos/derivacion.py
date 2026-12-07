@@ -10,9 +10,28 @@ FORMULAS = {
     "2_atras": ((-1, 0), (-1, 1), 1, 1),                                    # [f(x0) − f(x0−h)] / h
     "3_centrada": ((-1, 1), (-1, 1), 2, 2),                                 # [f(x0+h) − f(x0−h)] / 2h
     "3_extremo": ((0, 1, 2), (-3, 4, -1), 2, 2),                            # [−3f(x0) + 4f(x0+h) − f(x0+2h)] / 2h
+    "3_extremo_atras": ((0, -1, -2), (3, -4, 1), 2, 2),                     # [3f(x0) − 4f(x0−h) + f(x0−2h)] / 2h
     "5_centrada": ((-2, -1, 1, 2), (1, -8, 8, -1), 12, 4),                  # punto medio
-    "5_extremo": ((0, 1, 2, 3, 4), (-25, 48, -36, 16, -3), 12, 4),          # punto extremo (progresiva)
+    "5_extremo": ((0, 1, 2, 3, 4), (-25, 48, -36, 16, -3), 12, 4),          # punto extremo hacia adelante
+    "5_extremo_atras": ((0, -1, -2, -3, -4), (25, -48, 36, -16, 3), 12, 4), # punto extremo hacia atrás
 }
+# Las fórmulas "_atras" son las de punto extremo con h cambiado por −h (Burden, sección 4.1): sirven en el extremo
+# DERECHO de una tabla, donde no hay puntos a la derecha de x₀. Así el usuario siempre escribe h > 0.
+
+
+def evaluacion(f, x0, h, clave):
+    """Tabla de evaluación directa de la fórmula con un solo h: una fila por punto usado.
+
+    Columnas: punto, xᵢ = x₀ + s·h, f(xᵢ), coeficiente y coeficiente·f(xᵢ). Devuelve (aproximación, filas, divisor·h).
+    """
+    desplaz, coefs, divisor, _ = FORMULAS[clave]
+    filas = []
+    for s, c in zip(desplaz, coefs):
+        xi = x0 + s * h
+        fx = f(xi)
+        filas.append({"punto": _nombre(s), "xᵢ": xi, "f(xᵢ)": fx, "coeficiente": c, "coeficiente·f(xᵢ)": c * fx})
+    suma = sum(r["coeficiente·f(xᵢ)"] for r in filas)
+    return suma / (divisor * h), pd.DataFrame(filas), divisor * h
 
 
 def aplicar(f, x0, h, clave):

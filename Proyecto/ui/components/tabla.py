@@ -21,7 +21,7 @@ from ui.compat import pintar_html
 VENTANA = 12
 # (pausa por celda, pausa por fila rápida) en segundos, según la velocidad elegida.
 RETARDOS = {"Lenta": (0.35, 0.15), "Normal": (0.18, 0.08), "Rápida": (0.08, 0.03)}
-ENTEROS = ("iter", "grado", "iteraciones", "i", "k", "paso", "nivel", "peso", "bit")
+ENTEROS = ("iter", "grado", "iteraciones", "i", "k", "paso", "padre", "nivel", "peso", "bit")
 # Tabla de traducción para escribir subíndices bonitos: x_0 -> x₀, x_n+1 -> xₙ₊₁.
 _SUBINDICES = str.maketrans("0123456789n+-", "₀₁₂₃₄₅₆₇₈₉ₙ₊₋")
 

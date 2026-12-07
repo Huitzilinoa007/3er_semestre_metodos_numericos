@@ -26,6 +26,22 @@ def division_sintetica(coefs, raiz):
     return nuevos_coefs, residuo
 
 
+def esquema_horner(coefs, raiz):
+    """Las tres filas de la división sintética tal como se escriben a mano.
+
+    Fila 1: coeficientes de P (de mayor a menor grado).
+    Fila 2: productos raíz·bₖ₋₁ que se suman debajo de cada coeficiente (la primera columna no lleva producto).
+    Fila 3: bₖ = aₖ + raíz·bₖ₋₁. Todas menos la última son los coeficientes de Q(x); la última es el residuo R.
+    """
+    b = [float(coefs[0])]
+    productos = [None]
+    for a in coefs[1:]:
+        p = raiz * b[-1]
+        productos.append(p)
+        b.append(float(a) + p)
+    return {"coeficientes": [float(c) for c in coefs], "productos": productos, "resultados": b}
+
+
 def deflacion(expresion_str, x_inicial, error, max_iter=1000):
     x = sp.Symbol('x')
     expresion = sp.sympify(expresion_str)  # Acepta texto o una expresión ya hecha de SymPy.
@@ -66,6 +82,7 @@ def deflacion(expresion_str, x_inicial, error, max_iter=1000):
             'error': float(df_newton['error'].iloc[-1]) if len(df_newton) else 0.0,
             'residuo': residuo,
             'coeficientes_resultantes': list(nuevos_coefs),
+            'horner': esquema_horner(coeficientes, raiz),
         })
 
         coeficientes = nuevos_coefs

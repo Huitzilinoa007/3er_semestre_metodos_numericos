@@ -266,10 +266,14 @@ _FORMULA_DERIV = {
     "3_centrada": (r"f'(x_0) \approx \frac{f(x_0 + h) - f(x_0 - h)}{2h}", r"\text{error} = -\frac{h^2}{6} f^{(3)}(\xi)"),
     "3_extremo": (r"f'(x_0) \approx \frac{-3f(x_0) + 4f(x_0 + h) - f(x_0 + 2h)}{2h}",
                   r"\text{error} = \frac{h^2}{3} f^{(3)}(\xi)"),
+    "3_extremo_atras": (r"f'(x_0) \approx \frac{3f(x_0) - 4f(x_0 - h) + f(x_0 - 2h)}{2h}",
+                        r"\text{error} = \frac{h^2}{3} f^{(3)}(\xi)"),
     "5_centrada": (r"f'(x_0) \approx \frac{f(x_0 - 2h) - 8f(x_0 - h) + 8f(x_0 + h) - f(x_0 + 2h)}{12h}",
                    r"\text{error} = \frac{h^4}{30} f^{(5)}(\xi)"),
     "5_extremo": (r"f'(x_0) \approx \frac{-25f(x_0) + 48f(x_0 + h) - 36f(x_0 + 2h) + 16f(x_0 + 3h) - 3f(x_0 + 4h)}{12h}",
                   r"\text{error} = \frac{h^4}{5} f^{(5)}(\xi)"),
+    "5_extremo_atras": (r"f'(x_0) \approx \frac{25f(x_0) - 48f(x_0 - h) + 36f(x_0 - 2h) - 16f(x_0 - 3h) + 3f(x_0 - 4h)}{12h}",
+                        r"\text{error} = \frac{h^4}{5} f^{(5)}(\xi)"),
 }
 _TEXTO_DERIV = {
     "2_adelante": "La fórmula de 2 puntos aproxima la derivada con la pendiente de la recta secante entre x₀ y x₀ + h "
@@ -277,12 +281,16 @@ _TEXTO_DERIV = {
     "2_atras": "La fórmula de 2 puntos hacia atrás usa la secante entre x₀ − h y x₀. Su error es proporcional a h: O(h).",
     "3_centrada": "La fórmula de 3 puntos centrada (punto medio) usa la secante entre x₀ − h y x₀ + h. Su error es "
                   "O(h²): al partir h a la mitad, el error baja unas 4 veces.",
-    "3_extremo": "La fórmula de 3 puntos de punto extremo usa x₀, x₀ + h y x₀ + 2h (sirve en el borde de una tabla; "
-                 "con h < 0 mira hacia atrás). Su error es O(h²).",
+    "3_extremo": "La fórmula de 3 puntos de punto extremo hacia adelante usa x₀, x₀ + h y x₀ + 2h: sirve en el "
+                 "extremo izquierdo de una tabla, donde no hay puntos a la izquierda de x₀. Su error es O(h²).",
+    "3_extremo_atras": "La fórmula de 3 puntos de punto extremo hacia atrás usa x₀, x₀ − h y x₀ − 2h: sirve en el "
+                       "extremo derecho de una tabla. Es la de adelante con h cambiado por −h. Su error es O(h²).",
     "5_centrada": "La fórmula de 5 puntos centrada (punto medio) usa f en x₀ ± h y x₀ ± 2h. Su error es O(h⁴): "
                   "al partir h a la mitad, el error baja unas 16 veces.",
-    "5_extremo": "La fórmula de 5 puntos de punto extremo usa x₀, x₀ + h, …, x₀ + 4h (sirve en el borde de una tabla; "
-                 "con h < 0 mira hacia atrás). Su error es O(h⁴).",
+    "5_extremo": "La fórmula de 5 puntos de punto extremo hacia adelante usa x₀, x₀ + h, …, x₀ + 4h: sirve en el "
+                 "extremo izquierdo de una tabla. Su error es O(h⁴).",
+    "5_extremo_atras": "La fórmula de 5 puntos de punto extremo hacia atrás usa x₀, x₀ − h, …, x₀ − 4h: sirve en el "
+                       "extremo derecho de una tabla. Es la de adelante con h cambiado por −h. Su error es O(h⁴).",
 }
 
 
@@ -291,7 +299,9 @@ _POTENCIA = {1: "", 2: "²", 4: "⁴"}
 
 def _plan_deriv(res, d):
     clave = res.ctx["clave"]
-    texto = _TEXTO_DERIV[clave] + " Para ver ese orden, la fórmula se aplica con h, h/2, h/4, … y se compara con la derivada exacta."
+    texto = _TEXTO_DERIV[clave] + " Es una fórmula de evaluación directa: basta un solo valor de h."
+    if len(res.df) > 1:
+        texto += " Además se aplicó con h, h/2, h/4, … para comparar cómo baja el error."
     return texto, list(_FORMULA_DERIV[clave])
 
 

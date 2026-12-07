@@ -265,8 +265,9 @@ def _ej_deflacion(t, n, tol, nmax):
                            "raíces complejas, que Newton con valores reales no puede hallar: usa el método de Müller, "
                            "que sí las encuentra.") from exc
     df = df.rename(columns={"etapa": "iter"}).reset_index(drop=True)  # "iter" para que la tabla y el slider funcionen igual que en los demás.
+    horner = df.pop("horner").tolist()   # Las filas de la división sintética van aparte: no son columnas de la tabla.
     return Resultado("deflacion", list(raices), df, True, tol, nmax, "raiz",
-                     _ctx(expr, compilar(expr), coefs=coefs, entradas=dict(x0=x0),
+                     _ctx(expr, compilar(expr), coefs=coefs, horner=horner, entradas=dict(x0=x0),
                           iter_total=int(df["iteraciones"].sum()), error_final=float(df["error"].max())))
 
 

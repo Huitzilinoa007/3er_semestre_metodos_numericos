@@ -242,7 +242,9 @@ def _reglas_regla(i, res):
 
 
 def _reglas_adaptativa(i, res):
-    return {"paso": _r([], "número de paso"), "nivel": _r([], "nivel de división del subintervalo"),
+    return {"paso": _r([], "número de paso"),
+            "padre": _r([], "paso del subintervalo que se dividió para obtener este (0 = intervalo completo)"),
+            "nivel": _r([], "nivel de división del subintervalo"),
             "a": _r([], "extremo izquierdo"), "b": _r([], "extremo derecho"),
             "S(a,b)": _r([(i, "a"), (i, "b")], "Simpson en todo [a, b]"),
             "S(a,m)+S(m,b)": _r([(i, "a"), (i, "b")], "Simpson en cada mitad, sumado"),
@@ -262,7 +264,8 @@ def _reglas_doble(i, res):
             "peso·Jᵢ": _r([(i, "peso"), (i, "Jᵢ")], "peso × Jᵢ")}
 
 
-_ORDEN_DERIV = ["k", "h", "f(x₀−2h)", "f(x₀−h)", "f(x₀)", "f(x₀+h)", "f(x₀+2h)", "f(x₀+3h)", "f(x₀+4h)",
+_ORDEN_DERIV = ["k", "h", "f(x₀−4h)", "f(x₀−3h)", "f(x₀−2h)", "f(x₀−h)", "f(x₀)", "f(x₀+h)", "f(x₀+2h)", "f(x₀+3h)",
+                "f(x₀+4h)",
                 "aproximación", "error real", "razón"]
 _ORDEN_REGLA = ["i", "xᵢ", "f(xᵢ)", "peso", "peso·f(xᵢ)", "suma acumulada"]
 _ORDEN_DOBLE = ["i", "xᵢ", "c(xᵢ)", "d(xᵢ)", "kᵢ", "Jᵢ", "peso", "peso·Jᵢ"]
@@ -275,7 +278,7 @@ PLANES.update({
     "derivada_5p": (_ORDEN_DERIV, _reglas_derivada),
     "trapecio": (_ORDEN_REGLA, _reglas_regla),
     "simpson38": (_ORDEN_REGLA, _reglas_regla),
-    "adaptativa": (["paso", "nivel", "a", "b", "S(a,b)", "S(a,m)+S(m,b)", "|diferencia|", "15·tol", "decisión"],
+    "adaptativa": (["paso", "padre", "nivel", "a", "b", "S(a,b)", "S(a,m)+S(m,b)", "|diferencia|", "15·tol", "decisión"],
                    _reglas_adaptativa),
     "doble_trapecio": (_ORDEN_DOBLE, _reglas_doble),
     "doble_simpson38": (_ORDEN_DOBLE, _reglas_doble),

@@ -9,8 +9,14 @@ import streamlit as st
 _RUTA_CSS = Path(__file__).with_name("styles.css")  # Siempre busca styles.css junto a este archivo.
 
 
+@st.cache_resource(show_spinner=False)
+def _css() -> str:
+    # El archivo se lee UNA vez por proceso (cache_resource) y no en cada rerun de Streamlit.
+    return _RUTA_CSS.read_text(encoding="utf-8")
+
+
 def aplicar_tema() -> None:
-    css = _RUTA_CSS.read_text(encoding="utf-8")
+    css = _css()
     try:
         # st.html no interpreta Markdown, así que el CSS llega tal cual.
         st.html(f"<style>{css}</style>")

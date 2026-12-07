@@ -3,8 +3,9 @@
    Aquí se usan variables CSS (--nombre) para que cada color se defina UNA sola vez y
    cambiar la paleta sea tocar solo este bloque.
    ==================================================================================== */
-/* Aquí se cargan las tipografías de Google Fonts: Sora para títulos, DM Sans para texto y JetBrains Mono para la tabla. */
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+/* Las tipografías (DM Sans, Sora y JetBrains Mono) se declaran en .streamlit/config.toml. Antes también se cargaban
+   aquí con @import, pero un @import dentro de la hoja de estilos bloquea el pintado de la página hasta que responde Google Fonts
+   (pantalla en blanco al arrancar) y además se descargaban otras tres fuentes que el CSS nunca usaba. */
 
 :root {
   --fondo: #141D1A;       /* Fondo de la página (pizarra). */
@@ -178,3 +179,38 @@ button[data-baseweb="tab"] { font-family: "Sora", sans-serif; font-weight: 600; 
 .categoria.c5 { border-top-color: var(--coral); }
 .categoria.c6 { border-top-color: var(--cian); }
 .categoria.c0 { border-top-color: var(--violeta); }
+
+/* ---- Salidas propias de cada método (ui/views/presentaciones.py) ---- */
+/* Fila de sumas (Σ) al pie de las tablas de nodos, mínimos cuadrados y Horner. */
+table.tabla tr.fila-suma td { background: var(--elevada); font-weight: 600; color: var(--ambar);
+  border-top: 2px solid var(--borde); }
+/* Estados: aceptado (menta) y rechazado o dividido (coral), en RKF45 y en la cuadratura adaptativa. */
+table.tabla tr.fila-aceptada td:last-child { color: var(--menta); font-weight: 600; }
+table.tabla tr.fila-rechazada td { background: rgba(251,113,133,.07); }
+table.tabla tr.fila-rechazada td:last-child { color: var(--coral); font-weight: 600; }
+/* La primera columna de tablas de texto (desglose IEEE 754, Horner) va alineada a la izquierda. */
+table.tabla.desglose td, table.tabla.horner td:first-child, table.tabla.escalera td.etq { text-align: left; }
+table.tabla.desglose td:nth-child(2) { font-family: "JetBrains Mono", ui-monospace, monospace; letter-spacing: .04em; }
+
+/* Tabla escalonada: las celdas vacías no llevan punto y la diagonal y el resultado final se resaltan. */
+table.tabla.escalera td.vacia-esc { background: transparent; }
+table.tabla.escalera td.etq { color: var(--gris); white-space: nowrap; }
+table.tabla.escalera td.diag { background: rgba(167,139,250,.16); color: #DDD3FE; }
+table.tabla.escalera td.final { background: rgba(251,191,36,.18); box-shadow: inset 0 0 0 1.5px var(--ambar);
+  color: var(--ambar); font-weight: 700; }
+table.tabla.escalera td.fuente { background: rgba(56,189,248,.18); box-shadow: inset 0 0 0 1px rgba(56,189,248,.7); color: #BEE9FD; }
+table.tabla.escalera td.activa { background: rgba(251,191,36,.26); box-shadow: inset 0 0 0 1.5px var(--ambar); color: #FFF3C4; }
+.chip-diag { background: rgba(167,139,250,.5); }
+
+/* Tira de bits de IEEE 754: signo, exponente y mantisa con su color. */
+.bits { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 1.15rem; letter-spacing: .08em;
+  overflow-x: auto; white-space: nowrap; padding: .7rem .9rem; border: 1px solid var(--borde); border-radius: 12px;
+  background: var(--superficie); margin-bottom: .4rem; }
+.bits span { padding: .15rem .35rem; border-radius: 6px; margin-right: .35rem; }
+.bits .b-signo, .chip-signo { background: rgba(251,113,133,.25); color: #FECDD3; }
+.bits .b-exp, .chip-exp { background: rgba(56,189,248,.22); color: #BAE6FD; }
+.bits .b-man, .chip-man { background: rgba(52,211,153,.2); color: #A7F3D0; }
+/* El desglose IEEE 754 tiene textos largos (mantisa exacta en decimal): se dejan partir en varias líneas. */
+table.tabla.desglose th { text-align: left; }
+table.tabla.desglose td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+table.tabla.desglose td:first-child { white-space: nowrap; }

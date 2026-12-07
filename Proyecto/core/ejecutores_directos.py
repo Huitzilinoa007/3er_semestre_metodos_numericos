@@ -12,7 +12,7 @@ import sympy as sp
 
 from .ejecutores import Resultado
 from .formato import txt_num, txt_sci
-from .metodos.derivacion import FORMULAS, derivacion
+from .metodos.derivacion import FORMULAS, derivacion, evaluacion
 from .metodos.hermite import polinomio_hermite, tabla_hermite
 from .metodos.integracion import cuadratura_adaptativa, regla_compuesta
 from .metodos.integracion_multiple import integral_doble
@@ -95,6 +95,51 @@ def _nodos(texto, minimo=2):
 
 
 # ----------------------------------------------------------------------------- punto flotante
+def _decimal_corto(valor, formato):
+    """El decimal más corto que, al guardarse, reproduce exactamente los mismos bits (lo que imprime Python o numpy)."""
+    if formato == "doble":
+        return repr(float(valor))
+    return str(np.float32(float(valor)))
+
+
+def desglose_ieee(s, e_bits, m_bits, E, sesgo, n_man, caso, guardado, referencia, hexa):
+    """Tabla de campos de la representación: signo, exponente, mantisa, valor reconstruido, hexadecimal y errores.
+
+    `guardado` es el valor exacto (Fraction) que representan los bits y `referencia` el valor con el que se compara
+    (el decimal que escribió el usuario, o el decimal más corto que da esos bits en el sentido inverso).
+    """
+    from fractions import Fraction
+    frac = Fraction(int(m_bits, 2), 2 ** n_man) if m_bits else Fraction(0)
+    if caso == "normal":
+        mant_txt, e_txt = f"1 + {decimal_exacto(frac)} = {decimal_exacto(1 + frac)}", f"e = E − sesgo = {E} − {sesgo} = {E - sesgo}".replace("-", "−")
+    elif caso in ("subnormal", "cero"):
+        mant_txt, e_txt = f"0 + {decimal_exacto(frac)} (sin 1 implícito)", f"e = 1 − sesgo = {1 - sesgo} (subnormal)".replace("-", "−")
+    else:
+        mant_txt, e_txt = decimal_exacto(frac), "exponente reservado (todo en 1)"
+    filas = [
+        {"campo": "Signo", "bits": s, "valor": "positivo (+)" if s == "0" else "negativo (−)",
+         "detalle": f"(−1)^{s} = {'+1' if s == '0' else '−1'}"},
+        {"campo": "Exponente sesgado E", "bits": e_bits, "valor": str(E), "detalle": e_txt},
+        {"campo": "Mantisa", "bits": m_bits, "valor": mant_txt, "detalle": f"{n_man} bits de fracción"},
+    ]
+    if guardado is None:
+        filas.append({"campo": "Valor decimal reconstruido", "bits": "", "valor": "NaN" if caso == "nan"
+                      else ("−∞" if s == "1" else "+∞"), "detalle": "caso especial de IEEE 754"})
+        filas.append({"campo": "Hexadecimal", "bits": "", "valor": "0x" + hexa, "detalle": ""})
+        return filas, float("nan"), float("nan")
+    err_abs = abs(guardado - referencia)
+    err_rel = (err_abs / abs(referencia)) if referencia != 0 else Fraction(0)
+    filas += [
+        {"campo": "Valor decimal reconstruido", "bits": "", "valor": decimal_exacto(guardado),
+         "detalle": "(−1)^s · mantisa · 2^e, calculado de forma exacta"},
+        {"campo": "Hexadecimal", "bits": "", "valor": "0x" + hexa, "detalle": "cada 4 bits forman un dígito"},
+        {"campo": "Error absoluto", "bits": "", "valor": f"{float(err_abs):.6e}",
+         "detalle": f"|{decimal_exacto(guardado)[:20]} − {decimal_exacto(referencia)[:20]}|"},
+        {"campo": "Error relativo", "bits": "", "valor": f"{float(err_rel):.6e}", "detalle": "error absoluto / |referencia|"},
+    ]
+    return filas, float(err_abs), float(err_rel)
+
+
 def _ej_punto_flotante(t, n, tol, nmax):
     formato = "doble" if "64" in (t.get("formato") or "") else "simple"
     rep, df, extra = punto_flotante(t["num"], formato)
@@ -109,8 +154,15 @@ def _ej_punto_flotante(t, n, tol, nmax):
         _kpi_error("Error relativo", txt_sci(float(err_rel)), f"Cota: ε/2 = {u:.3e}"),
         _kpi("Épsilon de máquina", f"{eps:.3e}", f"2^-{extra['n_man']}", clave="kpi_estado_ok"),
     ]
+    n_exp = extra["n_exp"]
+    caso = "cero" if extra["cero"] else ("subnormal" if rep.subnormal else "normal")
+    desglose, _, _ = desglose_ieee(rep.bits[0], rep.bits[1:1 + n_exp], rep.bits[1 + n_exp:], rep.exponente_sesgado,
+                                   extra["sesgo"], extra["n_man"], caso, rep.guardado, v, rep.hexadecimal)
     ctx = dict(rep=rep, formato=formato, err_abs=err_abs, err_rel=err_rel, eps=eps, u=u, kpis=kpis,
-               nombre_paso="Paso", entradas=dict(num=t["num"]), **extra)
+               nombre_paso="Paso", desglose=desglose, sentido="directo", entradas=dict(num=t["num"]), **extra)
+    if extra.get("doble_redondeo"):
+        ctx["aviso"] = (f"Python (struct) daría 0x{extra['hex_maquina']} porque redondea dos veces (decimal → doble → "
+                        f"simple). El redondeo correcto, directo al más cercano, es 0x{rep.hexadecimal}.")
     return Resultado("punto_flotante", float(rep.guardado), df, True, tol, nmax, "bit", ctx)
 
 
@@ -132,13 +184,23 @@ def _ej_punto_flotante_inverso(t, n, tol, nmax):
     else:
         valor_txt = decimal_exacto(v)[:22]
         valor = float(v)
+    referencia = None
+    if datos["valor"] is not None:
+        from fractions import Fraction
+        corto = _decimal_corto(datos["valor"], formato)
+        referencia = Fraction(corto)
+    desglose, err_abs, err_rel = desglose_ieee(str(datos["s"]), datos["e_bits"], datos["m_bits"], datos["E"],
+                                               datos["sesgo"], datos["n_man"], datos["caso"], datos["valor"],
+                                               referencia, datos["hexadecimal"])
     kpis = [_kpi_valor("Valor decimal", valor_txt, "Valor exacto que representan los bits."),
             _kpi("Hexadecimal", "0x" + datos["hexadecimal"], f"{len(datos['bits'])} bits"),
             _kpi("Exponente", f"E = {datos['E']}, e = {datos['E'] - datos['sesgo']}" if datos["caso"] == "normal"
                  else f"E = {datos['E']}", f"sesgo = {datos['sesgo']}"),
             _kpi("Tipo de número", textos[datos["caso"]], None, clave="kpi_estado_ok")]
     ctx = dict(datos=datos, formato=formato, kpis=kpis, nombre_paso="Bit", n_exp=datos["n_exp"],
-               n_man=datos["n_man"], sesgo=datos["sesgo"], entradas=dict(num=t["num"]))
+               n_man=datos["n_man"], sesgo=datos["sesgo"], desglose=desglose, sentido="inverso",
+               referencia=(_decimal_corto(datos["valor"], formato) if datos["valor"] is not None else None),
+               err_abs=err_abs, err_rel=err_rel, entradas=dict(num=t["num"]))
     return Resultado("punto_flotante_inv", valor, df, True, tol, nmax, "acumulado", ctx)
 
 
@@ -203,6 +265,18 @@ def _ej_hermite(t, n, tol, nmax):
 # ----------------------------------------------------------------------------- derivación
 _POTENCIA = {1: "", 2: "²", 4: "⁴"}   # Exponente del h en el orden del error, ya como superíndice.
 
+
+def clave_derivacion(id_metodo, opcion):
+    """Traduce el método y el texto del selector de fórmula a la clave de FORMULAS."""
+    opcion = (opcion or "").lower()
+    if id_metodo == "derivada_2p":
+        return "2_atras" if "atr" in opcion else "2_adelante"
+    puntos = id_metodo[-2]   # "derivada_3p" -> "3", "derivada_5p" -> "5"
+    if "extremo" not in opcion:
+        return f"{puntos}_centrada"
+    return f"{puntos}_extremo_atras" if "atr" in opcion else f"{puntos}_extremo"
+
+
 def _ej_derivacion(id_metodo):
     def ejecutor(t, n, tol, nmax):
         expr = parsear(t["f"])
@@ -210,13 +284,11 @@ def _ej_derivacion(id_metodo):
         x0, h = float(n["x0"]), float(n["h"])
         if h == 0:
             raise ValueError("h no puede ser cero.")
-        pasos = _entero(n["pasos"], "El número de valores de h", 1, 30)
-        opcion = (t.get("formula") or "").lower()
-        if id_metodo == "derivada_2p":
-            clave = "2_atras" if "atr" in opcion else "2_adelante"
-        else:
-            puntos = id_metodo[-2]   # "derivada_3p" -> "3", "derivada_5p" -> "5"
-            clave = f"{puntos}_extremo" if "extremo" in opcion else f"{puntos}_centrada"
+        # Un solo h basta para aplicar la fórmula; comparar con h/2, h/4, … es opcional (por defecto 1 valor).
+        pasos = 1 if n.get("pasos") is None else _entero(n["pasos"], "El número de valores de h", 1, 30)
+        if h < 0:
+            raise ValueError("Escribe h > 0: la dirección (adelante o atrás) se elige con el selector de fórmula.")
+        clave = clave_derivacion(id_metodo, t.get("formula"))
         dexpr = derivada(expr)
         exacta = compilar(dexpr)(x0)
         exacta = exacta if np.isfinite(exacta) else None
@@ -233,7 +305,8 @@ def _ej_derivacion(id_metodo):
         lo, hi = x0 + min(desplaz) * h_fin, x0 + max(desplaz) * h_fin
         M = _max_abs(dd, lo, hi)
         constante = {"2_adelante": 1 / 2, "2_atras": 1 / 2, "3_centrada": 1 / 6, "3_extremo": 1 / 3,
-                     "5_centrada": 1 / 30, "5_extremo": 1 / 5}[clave]
+                     "3_extremo_atras": 1 / 3, "5_centrada": 1 / 30, "5_extremo": 1 / 5,
+                     "5_extremo_atras": 1 / 5}[clave]
         cota = constante * abs(h_fin) ** orden * M
         kpis = [_kpi_valor(f"f'({txt_num(x0, 4)}) ≈", txt_num(aprox, 8), f"Con h = {h_fin:g}"),
                 _kpi("Valor exacto", txt_num(exacta, 8) if exacta is not None else "—",
@@ -242,9 +315,11 @@ def _ej_derivacion(id_metodo):
                            f"Cota teórica: {cota:.3e}" if np.isfinite(cota) else None),
                 _kpi("Orden del error", f"O(h{_POTENCIA[orden]})",
                      f"Al dividir h entre 2, el error se divide ≈ entre {2 ** orden}.", clave="kpi_estado_ok")]
+        _, evaluada, denominador = evaluacion(f, x0, h_fin, clave)
         ctx = dict(expr=expr, f=f, dexpr=dexpr, latex=latex_de(expr), latex_d=latex_de(dexpr), x0=x0, h=h,
                    clave=clave, exacta=exacta, orden=orden, cota=cota, M=M, orden_deriv=orden_deriv,
-                   constante=constante, kpis=kpis, nombre_paso="Paso", entradas=dict(x0=x0, h=h))
+                   constante=constante, kpis=kpis, nombre_paso="Valor de h", h_fin=h_fin, evaluada=evaluada,
+                   denominador=denominador, divisor=FORMULAS[clave][2], entradas=dict(x0=x0, h=h))
         return Resultado(id_metodo, aprox, df, True, tol, nmax, "aproximación", ctx)
     return ejecutor
 
