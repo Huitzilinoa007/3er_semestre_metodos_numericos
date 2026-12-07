@@ -156,7 +156,7 @@ def figura_mc(res, k, rango):
     # Segmento vertical del dato actual: es el error que se eleva al cuadrado.
     fig.add_trace(go.Scatter(x=[xs[k - 1], xs[k - 1]], y=[ys[k - 1], yhat[k - 1]], mode="lines", name="Error del dato",
                              line=dict(color=E.CORAL, width=3)), row=1, col=1)
-    lo, hi = E.rango_y(np.concatenate([ys, modelo(gx)]))
+    lo, hi = E.rango_y(np.concatenate([ys, modelo(gx)]), incluir_cero=False)
     fig.update_yaxes(range=[lo, hi], row=1, col=1)
     fig.update_xaxes(range=list(rango), title_text="x", row=1, col=1)
     res_col = [col for col in df.columns if str(col).startswith("(yᵢ")][0]
@@ -182,7 +182,7 @@ def figura_mc_continua(res, k, rango):
                                  line=dict(color=E.VIOLETA, width=1.5, dash="dash")), row=1, col=1)
     for x_ in (c["a"], c["b"]):
         fig.add_vline(x=x_, line=dict(color=E.GRIS, dash="dot"), row=1, col=1)
-    lo, hi = E.rango_y(np.concatenate([c["f"](gx), modelo(gx)]))
+    lo, hi = E.rango_y(np.concatenate([c["f"](gx), modelo(gx)]), incluir_cero=False)
     fig.update_yaxes(range=[lo, hi], row=1, col=1)
     fig.update_xaxes(range=list(rango), row=1, col=1)
     fig.add_trace(go.Scatter(x=gx, y=c["f"](gx) - modelo(gx), mode="lines", showlegend=False, fill="tozeroy",

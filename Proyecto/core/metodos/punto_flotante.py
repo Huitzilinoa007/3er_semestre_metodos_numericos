@@ -117,13 +117,19 @@ def punto_flotante(texto: str, formato: str = "simple"):
     hexa = f"{int(bits, 2):0{(1 + n_exp + n_man) // 4}X}"
     guardado = Fraction(q) * escala * (-1 if signo else 1)
 
-    # Comprobación con la máquina: struct hace exactamente el mismo redondeo.
-    maquina = struct.pack(fmt, float(v)).hex().upper()
-    assert maquina == hexa or a == 0, (maquina, hexa)
+    # Comparación con la máquina. Ojo: struct recibe un float de Python (doble), así que en precisión simple el número
+    # se redondea DOS veces (decimal -> doble -> simple). En casos muy raros ese doble redondeo da un bit distinto del
+    # redondeo directo, que es el correcto y el que se calcula arriba con fracciones exactas. Por eso aquí solo se
+    # registra si coinciden (antes era un assert que tiraba la app con números válidos).
+    try:
+        maquina = struct.pack(fmt, float(v)).hex().upper()
+    except (OverflowError, struct.error):
+        maquina = None
 
     rep = Representacion(signo, e_guardado, E, mantisa, bits, hexa, guardado, redondeo, subnormal and a != 0)
     df = pd.DataFrame(filas)
     extra = dict(bits_enteros=bits_enteros, bits_frac=bits_frac, resto=resto, valor=v, e_normal=e,
+                 hex_maquina=maquina, doble_redondeo=(maquina is not None and maquina != hexa and a != 0),
                  n_exp=n_exp, n_man=n_man, sesgo=sesgo, cero=a == 0)
     return rep, df, extra
 

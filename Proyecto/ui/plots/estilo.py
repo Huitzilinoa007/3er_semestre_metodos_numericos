@@ -18,8 +18,12 @@ AMBAR = "#FBBF24"        # Lo importante: la raíz y la iteración actual.
 CORAL = "#FB7185"        # Errores y avisos.
 
 
-def rango_y(y) -> tuple[float, float]:
-    """Rango vertical robusto: ignora NaN/∞ y recorta asíntotas enormes; siempre incluye el 0."""
+def rango_y(y, incluir_cero: bool = True) -> tuple[float, float]:
+    """Rango vertical robusto: ignora NaN/∞ y recorta asíntotas enormes.
+
+    Con incluir_cero=True (raíces) siempre se ve el eje y = 0; en ajustes de datos se desactiva para que la escala
+    se adapte a los datos y no a un eje que no tiene significado ahí.
+    """
     y = np.asarray(y, dtype=float)
     y = y[np.isfinite(y)]   # Funciones como tan(x) o 1/x traen infinitos; se quitan para que no arruinen la escala.
     if y.size == 0:
@@ -28,7 +32,8 @@ def rango_y(y) -> tuple[float, float]:
     if max(abs(lo), abs(hi)) > 1e6:
         # Con valores gigantes (asíntotas) se usan percentiles para que la curva "normal" siga viéndose.
         lo, hi = (float(v) for v in np.percentile(y, [2, 98]))
-    lo, hi = min(lo, 0.0), max(hi, 0.0)   # Se incluye el 0 porque ahí está el eje donde cruza la raíz.
+    if incluir_cero:
+        lo, hi = min(lo, 0.0), max(hi, 0.0)   # Se incluye el 0 porque ahí está el eje donde cruza la raíz.
     pad = 0.08 * ((hi - lo) or 1.0)       # Un 8% de margen para que nada quede pegado al borde.
     return lo - pad, hi + pad
 

@@ -164,6 +164,8 @@ def _ej_richardson(t, n, tol, nmax):
                  clave="kpi_estado_ok")]
     ctx = dict(expr=expr, f=f, dexpr=dexpr, latex=latex_de(expr), latex_d=latex_de(dexpr), x0=x0, h=h, N=N,
                niveles=niveles, base=base, r=BASES[base][3], exacta=exacta, kpis=kpis, nombre_paso="Fila",
+               # Denominador de cada nivel j = 2, 3, …: r^(j−1) − 1 con r = 4 (centrada) o r = 2 (hacia adelante).
+               denominadores=[BASES[base][3] ** j - 1 for j in range(1, niveles)],
                letra_indice="i", entradas=dict(x0=x0, h=h))
     return Resultado("richardson", valor, df, True, tol, nmax, "N_1", ctx)
 

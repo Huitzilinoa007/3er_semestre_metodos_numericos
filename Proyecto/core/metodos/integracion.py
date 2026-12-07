@@ -62,10 +62,12 @@ def cuadratura_adaptativa(f, a, b, tol, max_nivel=20, max_filas=2000):
     todo_ok = True
     fa, fb = f(a), f(b)
     m, fm, s_total = _simpson(f, a, fa, b, fb)
-    pendientes = [(a, fa, b, fb, m, fm, s_total, tol, 1)]   # Pila: se procesa primero la mitad izquierda.
+    # Pila: se procesa primero la mitad izquierda. El último dato es el paso del nodo padre (0 = raíz), para poder
+    # dibujar el árbol de decisiones: cada subintervalo que se divide tiene exactamente dos hijos.
+    pendientes = [(a, fa, b, fb, m, fm, s_total, tol, 1, 0)]
     total = 0.0
     while pendientes:
-        a_, fa_, b_, fb_, m_, fm_, s1, tol_, nivel = pendientes.pop()
+        a_, fa_, b_, fb_, m_, fm_, s1, tol_, nivel, padre = pendientes.pop()
         ml, fml, s_izq = _simpson(f, a_, fa_, m_, fm_)
         mr, fmr, s_der = _simpson(f, m_, fm_, b_, fb_)
         s2 = s_izq + s_der
@@ -76,7 +78,8 @@ def cuadratura_adaptativa(f, a, b, tol, max_nivel=20, max_filas=2000):
         forzado = (not acepta) and nivel >= max_nivel
         if forzado:
             todo_ok = False
-        filas.append({"paso": len(filas) + 1, "nivel": nivel, "a": a_, "b": b_, "S(a,b)": s1,
+        paso = len(filas) + 1
+        filas.append({"paso": paso, "padre": padre, "nivel": nivel, "a": a_, "b": b_, "S(a,b)": s1,
                       "S(a,m)+S(m,b)": s2, "|diferencia|": dif, "15·tol": 15 * tol_,
                       "decisión": "acepta" if acepta else ("acepta (tope)" if forzado else "divide")})
         if len(filas) > max_filas:
@@ -85,6 +88,6 @@ def cuadratura_adaptativa(f, a, b, tol, max_nivel=20, max_filas=2000):
             total += s2
         else:
             # Se apila primero la derecha para que la izquierda se procese antes (orden natural de lectura).
-            pendientes.append((m_, fm_, b_, fb_, mr, fmr, s_der, tol_ / 2, nivel + 1))
-            pendientes.append((a_, fa_, m_, fm_, ml, fml, s_izq, tol_ / 2, nivel + 1))
+            pendientes.append((m_, fm_, b_, fb_, mr, fmr, s_der, tol_ / 2, nivel + 1, paso))
+            pendientes.append((a_, fa_, m_, fm_, ml, fml, s_izq, tol_ / 2, nivel + 1, paso))
     return total, pd.DataFrame(filas), todo_ok
